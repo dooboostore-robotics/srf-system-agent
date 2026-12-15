@@ -1,3 +1,5 @@
+English · [한국어](README_KO.md)
+
 # srf-system-agent — the node on the robot's OS: status, commands, terminal
 
 The `system_agent` node looks after the machine (OS) it runs on. It periodically publishes this machine's (and this process's) **CPU, RAM, swap, temperature, load, and GPU** on `diagnostics`. It works the same way sensors and robot status each publish to that topic, so the data shows up in viz's Diagnostics tab as is; the dedicated view is the `resources` panel in this repo's [`viz/`](#viewer-plugins) (web, TUI, Qt). It also runs shell commands and PTY terminals on the machine (`system/command`, `system/terminal/*`) — the web viewer's terminal uses them.
