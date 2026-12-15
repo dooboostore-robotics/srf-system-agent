@@ -9,7 +9,7 @@
 
 namespace srf_system_agent::viz {
 
-// Adds the Qt viewer panels named in ids — like srf_viz::qt::register_core_plugins:
+// Adds the Qt viewer panels named in ids — like srf_viz::qt::register_qt_plugins:
 //   "resources" — this machine's CPU (per core), RAM, swap, GPU, temperatures (the "Resources" diagnostics item)
 inline void register_qt_plugins(srf_viz::qt::VizPluginRegistry& registry, const std::vector<std::string>& ids) {
   for (const auto& id : ids) {

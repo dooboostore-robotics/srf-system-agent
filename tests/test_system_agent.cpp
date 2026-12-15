@@ -18,7 +18,7 @@
 #include "srf_engine/service.hpp"
 #include "srf_engine/time/time.hpp"
 #include "srf_engine/util/json.hpp"
-#include "srf_system_agent/nodes/system_agent.hpp"
+#include "srf_system_agent/nodes/system_agent_node.hpp"
 #include "srf_system_agent/resources.hpp"
 
 #include "test_framework.hpp"
@@ -50,7 +50,7 @@ SRF_TEST(system_agent_publishes_resources_diagnostics) {
   std::vector<srf_engine::msgs::DiagnosticStatus> got;
   auto subscription = context.topics().subscribe<srf_engine::msgs::DiagnosticArray>(
       "diagnostics", [&](const srf_engine::msgs::DiagnosticArray& array) { for (const auto& s : array.status) got.push_back(s); });
-  srf_system_agent::SystemAgent monitor(context, "diagnostics", 0.1);
+  srf_system_agent::SystemAgentNode monitor(context, "diagnostics", 0.1);
   time_source->set(0.1);  // 첫 샘플: CPU 비교 대상이 아직 없다
   time_source->set(0.2);  // 둘째부터 cpu 값이 나온다
   CHECK(got.size() >= 2);
@@ -98,7 +98,7 @@ SRF_TEST(system_command_exit_code_timeout_and_truncation) {
 #endif
   {  // 서비스 응답도 선 위 문자열 한계 (65535) 안으로 — 넘으면 잘려 JSON 이 깨진다
     srf_engine::Context context;
-    srf_system_agent::SystemAgent monitor(context, "diagnostics", 1.0);
+    srf_system_agent::SystemAgentNode monitor(context, "diagnostics", 1.0);
     const auto reply = context.services().call<srf_engine::msgs::String, srf_engine::msgs::String>(
         "system/command", srf_engine::msgs::String{R"({"cmd":"head -c 100000 /dev/zero | tr '\\0' '\\033'"})"});
     CHECK(reply.data.size() < 65535);
@@ -128,7 +128,7 @@ SRF_TEST(system_terminal_echo_read_close_and_idle) {
   }, srf_engine::QOS_KEEP_ALL);  // 큰 출력은 한 번에 여러 조각 — 버리지 않게 (viz-web 도 깊게 받는다)
   // 유휴 종료 30 s 로 에코 · 읽기 · 큰 출력을 본다: 200 kB 가 pty 로 오는 데 1 초 넘게 걸릴 수 있어, 1 s 로 두면 출력 중간에 닫혔다.
   // 유휴 종료 자체는 아래에서 파라미터 terminal_idle_s 를 1 s 로 바꿔 본다
-  srf_system_agent::SystemAgent monitor(context, "diagnostics", 1.0, 30.0);
+  srf_system_agent::SystemAgentNode monitor(context, "diagnostics", 1.0, 30.0);
   const auto call = [&](const std::string& name, const std::string& body) {
     return *srf_engine::Json::parse(context.services().call<srf_engine::msgs::String, srf_engine::msgs::String>("system/terminal/" + name, srf_engine::msgs::String{body}).data);
   };

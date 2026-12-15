@@ -1,4 +1,4 @@
-// resources: 이 장비의 CPU · RAM · swap · GPU · 온도 (SystemAgent 노드가 diagnostics 로 낸다). 최근 60초는 블록 그래프로.
+// resources: 이 장비의 CPU · RAM · swap · GPU · 온도 (SystemAgentNode 노드가 diagnostics 로 낸다). 최근 60초는 블록 그래프로.
 #include <ftxui/component/component.hpp>
 #include <ftxui/dom/elements.hpp>
 

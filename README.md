@@ -7,8 +7,8 @@ The `system_agent` node looks after the machine (OS) it runs on. It periodically
 Part of the [srf family](https://github.com/dooboostore-robotics/srf#the-srf-family): one static library, `srf_system_agent` (CMake target `srf_system_agent::srf_system_agent`), built on [srf-engine](https://github.com/dooboostore-robotics/srf-engine). Moved out of srf-engine and renamed (was `srf_engine::nodes::ResourceMonitor`, node `resource_monitor`).
 
 ```cpp
-#include "srf_system_agent/nodes/system_agent.hpp"
-srf_system_agent::SystemAgent agent(context, "diagnostics", /*period=*/1.0, /*terminal_idle_s=*/600.0);
+#include "srf_system_agent/nodes/system_agent_node.hpp"
+srf_system_agent::SystemAgentNode agent(context, "diagnostics", /*period=*/1.0, /*terminal_idle_s=*/600.0);
 ```
 
 | | |
@@ -76,5 +76,5 @@ In an app viewer's CMake (after srf-viz): `add_subdirectory(<libs>/srf-system-ag
 
 ## Source locations
 
-- [`include/srf_system_agent/nodes/system_agent.hpp`](include/srf_system_agent/nodes/system_agent.hpp) · [`src/nodes/system_agent.cpp`](src/nodes/system_agent.cpp)
+- [`include/srf_system_agent/nodes/system_agent_node.hpp`](include/srf_system_agent/nodes/system_agent_node.hpp) · [`src/nodes/system_agent_node.cpp`](src/nodes/system_agent_node.cpp)
 - Tests: [`tests/test_system_agent.cpp`](tests/test_system_agent.cpp)

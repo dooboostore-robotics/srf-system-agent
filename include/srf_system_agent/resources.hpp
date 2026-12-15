@@ -8,7 +8,7 @@
 
 namespace srf_system_agent {
 
-// The "Resources" item of diagnostics: SystemAgent publishes it, the viewer panels (viz/) read it with parse_resources.
+// The "Resources" item of diagnostics: SystemAgentNode publishes it, the viewer panels (viz/) read it with parse_resources.
 // diagnostics 의 "Resources" 항목을 읽은 값. 노드가 내는 키를 viz(web 은 JS 로 따로, TUI · Qt 는 이것)가 같이 쓴다.
 // 없는 값은 음수(또는 빈 문자열)다. 퍼센트는 0~100, 메모리는 MB, 온도는 °C.
 struct ResourceSample {

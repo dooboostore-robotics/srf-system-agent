@@ -16,7 +16,7 @@ class ResourcesWebPlugin final : public srf_viz::web::VizWebPlugin {
   void configure(srf_viz::web::VizWebHost& host) override;
 };
 
-// Adds the plugins named in ids ("resources") — like srf_viz::web::register_core_web_plugins.
+// Adds the plugins named in ids ("resources") — like srf_viz::web::register_web_plugins.
 void register_web_plugins(srf_viz::web::VizWebPluginRegistry& registry, const std::vector<std::string>& ids);
 
 }  // namespace srf_system_agent::viz

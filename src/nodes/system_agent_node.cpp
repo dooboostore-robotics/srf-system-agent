@@ -1,4 +1,4 @@
-#include "srf_system_agent/nodes/system_agent.hpp"
+#include "srf_system_agent/nodes/system_agent_node.hpp"
 
 #include <fcntl.h>
 #include <poll.h>
@@ -304,7 +304,7 @@ CommandResult run_command(const std::string& command, double timeout_s, std::siz
   return result;
 }
 
-SystemAgent::SystemAgent(srf_engine::Context& context, std::string topic, double period, double terminal_idle_s)
+SystemAgentNode::SystemAgentNode(srf_engine::Context& context, std::string topic, double period, double terminal_idle_s)
     : srf_engine::Node(context, "system_agent"), topic_(std::move(topic)) {
   terminal_idle_s_ = declare_parameter<double>("terminal_idle_s", terminal_idle_s, [](const double& v) { return v > 0.0; });
   char host[256] = {0};
@@ -343,7 +343,7 @@ SystemAgent::SystemAgent(srf_engine::Context& context, std::string topic, double
   terminal_timer_ = create_timer(0.04, [this] { pump_terminals(); });
 }
 
-SystemAgent::~SystemAgent() {
+SystemAgentNode::~SystemAgentNode() {
   std::lock_guard<std::mutex> lock(terminals_mutex_);
   for (auto& [id, terminal] : terminals_) {
     kill(-terminal.pid, SIGKILL);
@@ -353,7 +353,7 @@ SystemAgent::~SystemAgent() {
   terminals_.clear();
 }
 
-msgs::String SystemAgent::terminal_call(const std::string& method, const msgs::String& request) {
+msgs::String SystemAgentNode::terminal_call(const std::string& method, const msgs::String& request) {
   const auto parsed = Json::parse(request.data);
   if (!parsed || !parsed->is_object()) return reply_error("요청은 JSON 객체");
   const Json& json = *parsed;
@@ -425,7 +425,7 @@ msgs::String SystemAgent::terminal_call(const std::string& method, const msgs::S
   return msgs::String{reply.dump()};
 }
 
-void SystemAgent::pump_terminals() {
+void SystemAgentNode::pump_terminals() {
   std::vector<msgs::String> out;
   {
     std::lock_guard<std::mutex> lock(terminals_mutex_);
@@ -475,7 +475,7 @@ void SystemAgent::pump_terminals() {
   for (auto& message : out) publish<msgs::String>("system/terminal/out", std::move(message), srf_engine::QoS{200});
 }
 
-void SystemAgent::sample() {
+void SystemAgentNode::sample() {
   const auto now_time = std::chrono::steady_clock::now();
   const auto cpu = read_cpu_times();
   const std::uint64_t ticks = process_ticks();

@@ -53,10 +53,10 @@ struct CommandResult {
 //   system/terminal/in {id, data} · resize {id, cols, rows} · close {id}. 입력은 토픽 system/terminal/in ({id, data}, 응답 없음) 으로도 — viz 는 이쪽
 //   (문자열은 선 위에서 65535 바이트까지라 응답 · 출력 조각은 그 안으로 자른다)
 //   토픽 system/terminal/out: {id, data} (40 ms 마다 모아서) · 셸이 끝나면 {id, exit, reason?}. terminal_idle_s 동안 입력이 없으면 닫는다 (파라미터 terminal_idle_s — 실행 중에도 바꾼다).
-class SystemAgent final : public srf_engine::Node {
+class SystemAgentNode final : public srf_engine::Node {
  public:
-  SystemAgent(srf_engine::Context& context, std::string topic = "diagnostics", double period = 1.0, double terminal_idle_s = 600.0);
-  ~SystemAgent();
+  SystemAgentNode(srf_engine::Context& context, std::string topic = "diagnostics", double period = 1.0, double terminal_idle_s = 600.0);
+  ~SystemAgentNode();
 
  private:
   struct Terminal {

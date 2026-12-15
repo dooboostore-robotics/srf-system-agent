@@ -7,8 +7,8 @@
 [srf 패밀리](https://github.com/dooboostore-robotics/srf#the-srf-family)의 하나로, [srf-engine](https://github.com/dooboostore-robotics/srf-engine) 위에 만든 static 라이브러리 하나, `srf_system_agent`(CMake target `srf_system_agent::srf_system_agent`)다. srf-engine에서 떼어 내면서 이름을 바꿨다(예전 이름은 `srf_engine::nodes::ResourceMonitor`, node `resource_monitor`).
 
 ```cpp
-#include "srf_system_agent/nodes/system_agent.hpp"
-srf_system_agent::SystemAgent agent(context, "diagnostics", /*period=*/1.0, /*terminal_idle_s=*/600.0);
+#include "srf_system_agent/nodes/system_agent_node.hpp"
+srf_system_agent::SystemAgentNode agent(context, "diagnostics", /*period=*/1.0, /*terminal_idle_s=*/600.0);
 ```
 
 | | |
@@ -76,5 +76,5 @@ ctest --test-dir build --output-on-failure      # srf_system_agent_tests
 
 ## 소스 위치
 
-- [`include/srf_system_agent/nodes/system_agent.hpp`](include/srf_system_agent/nodes/system_agent.hpp) · [`src/nodes/system_agent.cpp`](src/nodes/system_agent.cpp)
+- [`include/srf_system_agent/nodes/system_agent_node.hpp`](include/srf_system_agent/nodes/system_agent_node.hpp) · [`src/nodes/system_agent_node.cpp`](src/nodes/system_agent_node.cpp)
 - 테스트: [`tests/test_system_agent.cpp`](tests/test_system_agent.cpp)

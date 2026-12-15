@@ -29,7 +29,7 @@ option(SRF_SYSTEM_AGENT_BUILD_TESTS "Build srf_system_agent tests" ${_srf_system
 
 # The system_agent node: this machine's CPU / RAM / swap / temperature / GPU on diagnostics ("Resources"), system/command and PTY terminals.
 add_library(srf_system_agent STATIC
-  src/nodes/system_agent.cpp
+  src/nodes/system_agent_node.cpp
   src/resources.cpp
 )
 add_library(srf_system_agent::srf_system_agent ALIAS srf_system_agent)
