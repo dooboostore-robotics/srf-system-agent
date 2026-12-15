@@ -1,0 +1,78 @@
+# srf-system-agent — the node on the robot's OS: status, commands, terminal
+
+The `system_agent` node looks after the machine (OS) it runs on. It periodically publishes this machine's (and this process's) **CPU, RAM, swap, temperature, load, and GPU** on `diagnostics`. It works the same way sensors and robot status each publish to that topic, so the data shows up in viz's Diagnostics tab as is; the dedicated view is the `resources` panel in this repo's [`viz/`](#viewer-plugins) (web, TUI, Qt). It also runs shell commands and PTY terminals on the machine (`system/command`, `system/terminal/*`) — the web viewer's terminal uses them.
+
+Part of the [srf family](https://github.com/dooboostore-robotics/srf#the-srf-family): one static library, `srf_system_agent` (CMake target `srf_system_agent::srf_system_agent`), built on [srf-engine](https://github.com/dooboostore-robotics/srf-engine). Moved out of srf-engine and renamed (was `srf_engine::nodes::ResourceMonitor`, node `resource_monitor`).
+
+```cpp
+#include "srf_system_agent/nodes/system_agent.hpp"
+srf_system_agent::SystemAgent agent(context, "diagnostics", /*period=*/1.0, /*terminal_idle_s=*/600.0);
+```
+
+| | |
+|---|---|
+| Node name | `system_agent` |
+| Publishes | `diagnostics` (DiagnosticArray) — entry name `Resources`, `hardware_id` = host name |
+| Period | Constructor argument (default 1 s). GPU every 5th sample |
+| Level | WARN: CPU ≥ 90 %, RAM ≥ 90 %, or temperature ≥ 80 °C. Message looks like `cpu 45% mem 62% 67C` |
+
+## Values (`status.values`)
+
+`cpu_percent` · `cpu_cores_percent` (`"12,40,…"`) · `process_cpu_percent` (one core = 100; exceeds 100 with multiple threads) · `process_rss_mb` · `mem_percent` · `mem_used_mb` · `mem_total_mb` · `swap_used_mb` · `swap_total_mb` · `load_avg` (`"1min 5min 15min"`) · `temperature_c` (highest thermal zone) · `gpu_name` · `gpu_percent` · `gpu_mem_used_mb` · `gpu_mem_total_mb` · `gpu_temperature_c`
+
+Missing values have their key omitted (no swap, no GPU, …). The first sample has no previous CPU reading to compare against, so `cpu_*` is omitted.
+
+## Reading side
+
+`srf_system_agent::parse_resources(const srf_engine::msgs::DiagnosticArray&)` (`srf_system_agent/resources.hpp`) reads the `Resources` entry into a `ResourceSample` — the Qt and terminal panels in `viz/` use it; the web panel reads the same keys in JS.
+
+## Commands and terminal
+
+Authentication is only the connection token (`--token` / `SRF_TOKEN`): **whoever can connect can use a shell.**
+
+| Service / topic | Request → reply |
+|---|---|
+| `system/command` | `{cmd, timeout_s=30}` → `{ok, exit_code, output (first 64 KB), ms, timed_out?, truncated?}`. `/bin/sh -c`; past the timeout the process group is killed |
+| `system/terminal/open` | `{cols, rows}` → `{ok, id}` — a PTY shell (`$SHELL -l` in `$HOME`) |
+| `system/terminal/in` · `resize` · `close` | `{id, data}` · `{id, cols, rows}` · `{id}`. Input also on the topic `system/terminal/in` (no reply; viz uses this) |
+| topic `system/terminal/out` | `{id, data}` every 40 ms; `{id, exit, reason?}` when the shell ends |
+
+Parameter `terminal_idle_s` (constructor value is the default, changeable at runtime): a terminal with no input for that long is closed. Strings on the wire are limited to 65535 bytes, so replies and output chunks are cut to fit.
+
+## Build
+
+Put srf-engine next to this repo (or pass `-DSRF_ENGINE_DIR=`; without either it is fetched from GitHub once):
+
+```bash
+git clone https://github.com/dooboostore-robotics/srf-engine.git
+git clone https://github.com/dooboostore-robotics/srf-system-agent.git && cd srf-system-agent
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j 4
+ctest --test-dir build --output-on-failure      # srf_system_agent_tests
+```
+
+In your project, after srf-engine: `add_subdirectory(../srf-system-agent srf_system_agent)` and `target_link_libraries(my_robot PRIVATE srf_system_agent::srf_system_agent)`.
+
+## Viewer plugins
+
+The panels for this node live here in `viz/` (like srf-nav's), built only where the srf-viz targets exist:
+
+| Viewer | Target | Register |
+|---|---|---|
+| Qt | `srf_system_agent::viz_qt` | `srf_system_agent::viz::register_qt_plugins(registry, {"resources"})` (`srf_system_agent_qt_plugins.hpp`) |
+| Web | `srf_system_agent::viz_web` | `srf_system_agent::viz::register_web_plugins(registry, {"resources"})` — the panel, the web terminal, the `system/*` RPCs and the `system/terminal/out` topic |
+| Terminal | `srf_system_agent::viz_tui` | `srf_system_agent::viz::register_tui_plugins(registry)` |
+
+In an app viewer's CMake (after srf-viz): `add_subdirectory(<libs>/srf-system-agent ...)` — adding the library brings `viz/` with it — then link the target. The panels read the "Resources" item with `srf_system_agent::parse_resources` (`srf_system_agent/resources.hpp`).
+
+## Limitations
+
+- **Linux only** — reads `/proc/stat`, `/proc/meminfo`, `/proc/self/*`, and `/sys/class/thermal`. On other OSes the values come out empty.
+- **NVIDIA GPUs only** (spawns `nvidia-smi` and parses it). If the first attempt fails it never retries (restart if you plug in a GPU later).
+- Raspberry Pi throttling status (`get_throttled`) is not read yet.
+- In Qt Viz, `VizModel` keeps the last value per name, so the last value remains even after the node dies (web and TUI show "끊김" ("disconnected") after 4 s without data).
+
+## Source locations
+
+- [`include/srf_system_agent/nodes/system_agent.hpp`](include/srf_system_agent/nodes/system_agent.hpp) · [`src/nodes/system_agent.cpp`](src/nodes/system_agent.cpp)
+- Tests: [`tests/test_system_agent.cpp`](tests/test_system_agent.cpp)
