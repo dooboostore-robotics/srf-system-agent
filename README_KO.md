@@ -34,8 +34,8 @@ srf_system_agent::SystemAgentNode agent(context, "diagnostics", /*period=*/1.0, 
 
 | Service / topic | 요청 → 응답 |
 |---|---|
-| `system/command` | `{cmd, timeout_s=30}` → `{ok, exit_code, output (first 64 KB), ms, timed_out?, truncated?}`. `/bin/sh -c`로 실행하고, timeout이 지나면 프로세스 그룹을 kill 한다 |
-| `system/terminal/open` | `{cols, rows}` → `{ok, id}` — PTY 셸(`$HOME`에서 `$SHELL -l`) |
+| `system/command` | `{cmd, timeout_s=30}` → `{ok, exit_code, output (first 64 KB), ms, timed_out?, truncated?}`. `/bin/sh -c`로 실행한다. `timeout_s` 는 0.1–3600 으로 제한되고, 지나면 프로세스 그룹을 kill 한다 |
+| `system/terminal/open` | `{cols, rows}` → `{ok, id}` — PTY 셸(`$HOME`에서 `$SHELL -l`, 없으면 `/bin/bash`, `/bin/sh`; `TERM=xterm-256color`). 동시에 8개까지; `cols` 10–500, `rows` 4–200 |
 | `system/terminal/in` · `resize` · `close` | `{id, data}` · `{id, cols, rows}` · `{id}`. 입력은 topic `system/terminal/in`으로도 받는다(응답 없음; viz가 이것을 쓴다) |
 | topic `system/terminal/out` | 40 ms마다 `{id, data}`, 셸이 끝나면 `{id, exit, reason?}` |
 
@@ -69,7 +69,7 @@ ctest --test-dir build --output-on-failure      # srf_system_agent_tests
 
 ## 한계
 
-- **Linux 전용** — `/proc/stat`, `/proc/meminfo`, `/proc/self/*`, `/sys/class/thermal`을 읽는다. 다른 OS에서는 값이 비어서 나온다.
+- **Linux 와 macOS.** Linux 는 `/proc/stat`, `/proc/meminfo`, `/proc/self/*`, `/sys/class/thermal`을 읽고, macOS 는 Mach / sysctl 호출을 쓰며 `temperature_c` 가 없다.
 - **NVIDIA GPU 전용**(`nvidia-smi`를 실행해서 파싱한다). 첫 시도가 실패하면 다시 시도하지 않는다(나중에 GPU를 꽂았다면 재시작한다).
 - Raspberry Pi throttling 상태(`get_throttled`)는 아직 읽지 않는다.
 - Qt Viz에서는 `VizModel`이 이름별 마지막 값을 들고 있어서 node가 죽은 뒤에도 마지막 값이 남는다(web과 TUI는 데이터 없이 4초가 지나면 "끊김"을 표시한다).

@@ -34,8 +34,8 @@ Authentication is only the connection token (`--token` / `SRF_TOKEN`): **whoever
 
 | Service / topic | Request → reply |
 |---|---|
-| `system/command` | `{cmd, timeout_s=30}` → `{ok, exit_code, output (first 64 KB), ms, timed_out?, truncated?}`. `/bin/sh -c`; past the timeout the process group is killed |
-| `system/terminal/open` | `{cols, rows}` → `{ok, id}` — a PTY shell (`$SHELL -l` in `$HOME`) |
+| `system/command` | `{cmd, timeout_s=30}` → `{ok, exit_code, output (first 64 KB), ms, timed_out?, truncated?}`. `/bin/sh -c`; `timeout_s` is clamped to 0.1–3600; past it the process group is killed |
+| `system/terminal/open` | `{cols, rows}` → `{ok, id}` — a PTY shell (`$SHELL -l` in `$HOME`, else `/bin/bash`, `/bin/sh`; `TERM=xterm-256color`). Up to 8 at once; `cols` 10–500, `rows` 4–200 |
 | `system/terminal/in` · `resize` · `close` | `{id, data}` · `{id, cols, rows}` · `{id}`. Input also on the topic `system/terminal/in` (no reply; viz uses this) |
 | topic `system/terminal/out` | `{id, data}` every 40 ms; `{id, exit, reason?}` when the shell ends |
 
@@ -69,7 +69,7 @@ In an app viewer's CMake (after srf-viz): `add_subdirectory(<libs>/srf-system-ag
 
 ## Limitations
 
-- **Linux only** — reads `/proc/stat`, `/proc/meminfo`, `/proc/self/*`, and `/sys/class/thermal`. On other OSes the values come out empty.
+- **Linux and macOS.** Linux reads `/proc/stat`, `/proc/meminfo`, `/proc/self/*` and `/sys/class/thermal`; macOS uses the Mach / sysctl calls and has no `temperature_c`.
 - **NVIDIA GPUs only** (spawns `nvidia-smi` and parses it). If the first attempt fails it never retries (restart if you plug in a GPU later).
 - Raspberry Pi throttling status (`get_throttled`) is not read yet.
 - In Qt Viz, `VizModel` keeps the last value per name, so the last value remains even after the node dies (web and TUI show "끊김" ("disconnected") after 4 s without data).
