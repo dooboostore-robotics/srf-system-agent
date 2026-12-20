@@ -28,6 +28,8 @@ Missing values have their key omitted (no swap, no GPU, …). The first sample h
 
 `srf_system_agent::parse_resources(const srf_engine::msgs::DiagnosticArray&)` (`srf_system_agent/resources.hpp`) reads the `Resources` entry into a `ResourceSample` — the Qt and terminal panels in `viz/` use it; the web panel reads the same keys in JS.
 
+The helpers behind the values are public in `system_agent_node.hpp` as well: `run_command` (what `system/command` runs), `parse_proc_stat`, `cpu_percent` and `parse_meminfo`.
+
 ## Commands and terminal
 
 Authentication is only the connection token (`--token` / `SRF_TOKEN`): **whoever can connect can use a shell.**

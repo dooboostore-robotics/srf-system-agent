@@ -28,6 +28,8 @@ srf_system_agent::SystemAgentNode agent(context, "diagnostics", /*period=*/1.0, 
 
 `srf_system_agent::parse_resources(const srf_engine::msgs::DiagnosticArray&)`(`srf_system_agent/resources.hpp`)가 `Resources` 항목을 `ResourceSample`로 읽는다 — `viz/`의 Qt 패널과 터미널 패널이 이것을 쓰고, web 패널은 같은 key를 JS에서 읽는다.
 
+값을 만드는 함수들도 `system_agent_node.hpp`에 public으로 있습니다: `run_command`(`system/command`가 실행하는 함수), `parse_proc_stat`, `cpu_percent`, `parse_meminfo`.
+
 ## 명령과 터미널
 
 인증은 접속 토큰(`--token` / `SRF_TOKEN`)뿐이다: **접속할 수 있는 사람은 누구나 셸을 쓸 수 있다.**
