@@ -65,7 +65,7 @@ ctest --test-dir build --output-on-failure      # srf_system_agent_tests
 |---|---|---|
 | Qt | `srf_system_agent::viz_qt` | `srf_system_agent::viz::register_qt_plugins(registry, {"resources"})` (`srf_system_agent_qt_plugins.hpp`) |
 | Web | `srf_system_agent::viz_web` | `srf_system_agent::viz::register_web_plugins(registry, {"resources"})` — 패널, 웹 터미널, `system/*` RPC, `system/terminal/out` topic |
-| 터미널 | `srf_system_agent::viz_tui` | `srf_system_agent::viz::register_tui_plugins(registry)` |
+| 터미널 | `srf_system_agent::viz_tui` (`viz/tui/resources_plugin.hpp`) | `registry.add("resources", [] { return std::make_unique<srf_system_agent::viz::ResourcesTuiPlugin>(); })` |
 
 앱 뷰어의 CMake에서(srf-viz 다음에): `add_subdirectory(<libs>/srf-system-agent ...)` — 라이브러리를 추가하면 `viz/`도 같이 들어온다 — 그다음 target을 링크한다. 패널은 `srf_system_agent::parse_resources`(`srf_system_agent/resources.hpp`)로 "Resources" 항목을 읽는다.
 

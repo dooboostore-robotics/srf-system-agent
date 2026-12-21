@@ -65,7 +65,7 @@ The panels for this node live here in `viz/` (like srf-nav's), built only where 
 |---|---|---|
 | Qt | `srf_system_agent::viz_qt` | `srf_system_agent::viz::register_qt_plugins(registry, {"resources"})` (`srf_system_agent_qt_plugins.hpp`) |
 | Web | `srf_system_agent::viz_web` | `srf_system_agent::viz::register_web_plugins(registry, {"resources"})` — the panel, the web terminal, the `system/*` RPCs and the `system/terminal/out` topic |
-| Terminal | `srf_system_agent::viz_tui` | `srf_system_agent::viz::register_tui_plugins(registry)` |
+| Terminal | `srf_system_agent::viz_tui` (`viz/tui/resources_plugin.hpp`) | `registry.add("resources", [] { return std::make_unique<srf_system_agent::viz::ResourcesTuiPlugin>(); })` |
 
 In an app viewer's CMake (after srf-viz): `add_subdirectory(<libs>/srf-system-agent ...)` — adding the library brings `viz/` with it — then link the target. The panels read the "Resources" item with `srf_system_agent::parse_resources` (`srf_system_agent/resources.hpp`).
 

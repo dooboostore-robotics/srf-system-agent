@@ -6,11 +6,19 @@
 #include <QProgressBar>
 #include <QSizePolicy>
 #include <QTimer>
+#include <QPainter>
 #include <QWidget>
 
 #include <algorithm>
+#include <chrono>
+#include <deque>
+#include <mutex>
+#include <optional>
 
+#include "srf_engine/msgs.hpp"
+#include "srf_engine/node.hpp"
 #include "srf_system_agent/resources.hpp"
+#include "terminal_panel.hpp"
 #include "srf_viz/qt/viz_model.hpp"
 #include "srf_viz/qt/viz_window.hpp"
 
@@ -19,6 +27,46 @@ namespace srf_system_agent::viz {
 using namespace srf_viz::qt;
 
 namespace {
+
+using Clock = std::chrono::steady_clock;
+constexpr auto kStale = std::chrono::seconds(4);  // web 과 같다: 4 초 동안 안 오면 끊김
+constexpr std::size_t kHistory = 120;              // 1 Hz 기준 2분
+
+// 최근 2분 CPU (초록) · RAM (노랑) 선 그래프 — web 의 SVG 스파크라인과 같다 (오른쪽이 지금)
+class HistoryGraph final : public QWidget {
+ public:
+  explicit HistoryGraph(QWidget* parent) : QWidget(parent) { setFixedHeight(44); }
+  void set(std::deque<double> cpu, std::deque<double> mem) {
+    cpu_ = std::move(cpu);
+    mem_ = std::move(mem);
+    update();
+  }
+
+ protected:
+  void paintEvent(QPaintEvent*) override {
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.fillRect(rect(), QColor(255, 255, 255, 10));
+    const auto line = [&](const std::deque<double>& values, const char* color) {
+      QPolygonF points;
+      const double step = width() / static_cast<double>(kHistory - 1);
+      for (std::size_t i = 0; i < values.size(); ++i)
+        points << QPointF((kHistory - values.size() + i) * step, height() * (1.0 - std::clamp(values[i], 0.0, 100.0) / 100.0));
+      painter.setPen(QPen(QColor(color), 1.5));
+      painter.drawPolyline(points);
+    };
+    line(cpu_, "#3fbf7f");
+    line(mem_, "#e0a030");
+  }
+
+ private:
+  std::deque<double> cpu_, mem_;
+};
+
+void push(std::deque<double>& list, double value) {
+  list.push_back(value);
+  if (list.size() > kHistory) list.pop_front();
+}
 
 QString chunk_color(double percent) {
   const char* color = percent >= 90 ? "#e05252" : percent >= 70 ? "#e0a030" : "#3fbf7f";
@@ -54,7 +102,16 @@ QProgressBar* make_bar(QWidget* parent) {
 
 }  // namespace
 
-ResourcesPlugin::ResourcesPlugin() : VizPlugin({"resources", "Resources", "1.0", {"diagnostics"}}) {}
+// 구독 콜백 (엔진 스레드) 이 쓰고 Qt 타이머가 읽는다
+struct ResourcesPlugin::State {
+  std::mutex mutex;
+  std::optional<ResourceSample> sample;
+  Clock::time_point at{};
+  std::deque<double> cpu, mem;
+};
+
+ResourcesPlugin::ResourcesPlugin()
+    : VizPlugin({"resources", "Resources", "1.0", {"diagnostics"}}), state_(std::make_shared<State>()) {}
 ResourcesPlugin::~ResourcesPlugin() { shutdown(); }
 
 void ResourcesPlugin::initialize(VizHost& host) {
@@ -62,6 +119,19 @@ void ResourcesPlugin::initialize(VizHost& host) {
     return;
   }
   host_ = &host;
+  // 직접 구독: 받은 시각으로 끊김을 알고, 받을 때마다 그래프에 한 점 (web 과 같다)
+  host.model().node().subscribe<srf_engine::msgs::DiagnosticArray>(
+      "diagnostics",
+      [state = state_](const srf_engine::msgs::DiagnosticArray& array) {
+        auto sample = srf_system_agent::parse_resources(array);
+        if (!sample) return;
+        std::lock_guard<std::mutex> lock(state->mutex);
+        if (sample->cpu >= 0) push(state->cpu, sample->cpu);
+        if (sample->mem_percent >= 0) push(state->mem, sample->mem_percent);
+        state->sample = std::move(sample);
+        state->at = Clock::now();
+      },
+      srf_engine::QOS_DEFAULT);
   dock_ = new QDockWidget("Resources", &host.window());
   dock_->setObjectName("resourcesDock");
   dock_->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea | Qt::BottomDockWidgetArea);
@@ -97,12 +167,24 @@ void ResourcesPlugin::initialize(VizHost& host) {
   detail_->setWordWrap(true);
   detail_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
   detail_->setStyleSheet("color: #8e9bb0;");
+  graph_ = new HistoryGraph(panel);
+  grid->addWidget(graph_, row++, 0, 1, 2);
+  auto* legend = new QLabel("CPU(초록) · RAM(노랑) 최근 2분", panel);
+  legend->setStyleSheet("color: #8e9bb0;");
+  grid->addWidget(legend, row++, 0, 1, 2);
   grid->addWidget(detail_, row, 0, 1, 2);
   grid->setColumnStretch(1, 1);
   grid->setRowStretch(row + 1, 1);
 
   dock_->setWidget(panel);
   host.add_dock(dock_, Qt::RightDockWidgetArea);
+
+  terminal_dock_ = new QDockWidget("명령 · 터미널", &host.window());
+  terminal_dock_->setObjectName("terminalDock");
+  terminal_dock_->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea | Qt::BottomDockWidgetArea);
+  terminal_dock_->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable | QDockWidget::DockWidgetClosable);
+  terminal_dock_->setWidget(new TerminalPanel(host.model().node(), terminal_dock_));
+  host.add_dock(terminal_dock_, Qt::BottomDockWidgetArea);
 
   timer_ = new QTimer(this);
   connect(timer_, &QTimer::timeout, this, &ResourcesPlugin::refresh);
@@ -123,20 +205,33 @@ void ResourcesPlugin::shutdown() {
     dock_->deleteLater();
     dock_ = nullptr;
   }
+  if (terminal_dock_ != nullptr) {
+    terminal_dock_->deleteLater();
+    terminal_dock_ = nullptr;
+  }
 }
 
 void ResourcesPlugin::refresh() {
   if (!active_ || host_ == nullptr) {
     return;
   }
-  const auto diagnostics = host_->model().diagnostics();
-  const auto sample = diagnostics ? srf_system_agent::parse_resources(*diagnostics) : std::nullopt;
+  std::optional<ResourceSample> sample;
+  bool stale = false;
+  {
+    std::lock_guard<std::mutex> lock(state_->mutex);
+    sample = state_->sample;
+    stale = Clock::now() - state_->at > kStale;
+    static_cast<HistoryGraph*>(graph_)->set(state_->cpu, state_->mem);
+  }
   if (!sample) {
     title_->setText("Resources: 없음 (로봇에 system_agent 노드가 없거나 아직 안 왔다)");
     return;
   }
   const auto s = *sample;
-  title_->setText(QString("%1 · %2").arg(QString::fromStdString(s.host), QString::fromStdString(s.message)));
+  const char* color = stale || s.level >= 2 ? "#ff6b6b" : s.level == 1 ? "#ffb36b" : "#54d18c";
+  title_->setText(QString("%1 · <span style='color:%2'>%3</span>")
+                      .arg(QString::fromStdString(s.host).toHtmlEscaped(), color,
+                           stale ? QString("끊김") : QString::fromStdString(s.message).toHtmlEscaped()));
   set_bar(labels_[0], cpu_, s.cpu, QString("%1%").arg(s.cpu, 0, 'f', 0));
   cores_->setVisible(!s.cores.empty());
   cores_->setText(blocks(s.cores) + QString("  %1개").arg(s.cores.size()));
