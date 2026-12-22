@@ -21,6 +21,7 @@
 #endif
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -71,6 +72,41 @@ void close_inherited_fds() {
   if (syscall(SYS_close_range, 3U, ~0U, 0U) == 0) return;
 #endif
   for (int fd = 3; fd < 4096; ++fd) close(fd);
+}
+
+// 자식 셸에 물려줄 환경: 이름이 비밀값인 것 (SRF_TOKEN · OPENAI_API_KEY …) 은 뺀다 — env 한 번이면 응답 · 터미널 출력에 그대로 보인다
+std::vector<std::string> child_environment() {
+  std::vector<std::string> out;
+  for (char** item = environ; *item != nullptr; ++item) {
+    std::string name(*item, std::strcspn(*item, "="));
+    for (char& c : name) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    bool secret = false;
+    for (const char* word : {"TOKEN", "KEY", "PASSWORD", "SECRET"}) secret = secret || name.find(word) != std::string::npos;
+    if (!secret) out.emplace_back(*item);
+  }
+  return out;
+}
+
+// execve 에 넘길 포인터들 (env 가 살아 있는 동안만)
+std::vector<char*> pointers(std::vector<std::string>& env) {
+  std::vector<char*> out;
+  for (auto& item : env) out.push_back(item.data());
+  out.push_back(nullptr);
+  return out;
+}
+
+// 셸을 내줘도 되나: 네트워크를 쓰면 이 App 의 토큰이 있어야 한다 (그러면 엔진이 그 토큰으로 확인된 호출만 넘긴다, 누구를 거쳐 와도). 127.0.0.1 만 열어도 같다 —
+// 이 PC 의 viz · router 가 밖에서 온 명령을 중계한다. 토큰 유무는 엔진이 내는 자기 소개 서비스에서 읽고, 못 읽으면 주지 않는다
+bool shell_allowed(Context& context) {
+  if (context.peer_network() == nullptr) return true;  // 네트워크가 없다: 이 프로세스 안에서만 부른다
+  char id[17];
+  std::snprintf(id, sizeof(id), "%016llx", static_cast<unsigned long long>(context.id()));
+  try {
+    const auto about = Json::parse(context.services().call<msgs::Empty, msgs::String>(std::string("srf/apps/") + id, {}, net::app_id(context.id())).data);
+    return about && (*about)["authenticated"].as_bool();
+  } catch (const std::exception&) {
+    return false;
+  }
 }
 
 int exit_code_of(int status) {
@@ -247,6 +283,9 @@ CommandResult run_command(const std::string& command, double timeout_s, std::siz
     result.output = std::string("pipe: ") + std::strerror(errno);
     return result;
   }
+  auto env = child_environment();  // fork 뒤 자식은 async-signal-safe 만 쓰므로 미리
+  const auto envp = pointers(env);
+  char* const argv[] = {const_cast<char*>("sh"), const_cast<char*>("-c"), const_cast<char*>(command.c_str()), nullptr};
   const pid_t pid = fork();
   if (pid < 0) {
     result.output = std::string("fork: ") + std::strerror(errno);
@@ -262,7 +301,7 @@ CommandResult run_command(const std::string& command, double timeout_s, std::siz
     dup2(fds[1], 1);
     dup2(fds[1], 2);
     close_inherited_fds();
-    execl("/bin/sh", "sh", "-c", command.c_str(), static_cast<char*>(nullptr));
+    execve("/bin/sh", argv, envp.data());
     _exit(127);
   }
   setpgid(pid, pid);  // 자식이 아직 안 했어도 kill(-pid) 가 그룹을 찾게
@@ -310,13 +349,20 @@ SystemAgentNode::SystemAgentNode(srf_engine::Context& context, std::string topic
   char host[256] = {0};
   if (gethostname(host, sizeof(host) - 1) == 0) hostname_ = host;
   timer_ = create_timer(period > 0.0 ? period : 1.0, [this] { sample(); });
+  switch_topic("system/terminal/out", {.warning = "터미널 화면에 아무것도 나오지 않는다"});
+  if (!shell_allowed(context)) {
+    logger().warn("system/command · system/terminal 을 열지 않는다: %s", SHELL_NEEDS_TOKEN);
+    return;
+  }
   create_service<msgs::String, msgs::String>("system/command", [this](const msgs::String& request) {
     const auto json = Json::parse(request.data);
     const std::string command = json && json->is_object() ? (*json)["cmd"].as_string() : "";
     if (command.empty()) return reply_error(R"(요청은 {"cmd":"셸 명령", "timeout_s":30})");
     const double timeout = std::clamp((*json)["timeout_s"].as_double(30.0), 0.1, 3600.0);
-    logger().info("system/command: %s", command.c_str());
+    // 명령 글은 남기지 않는다: 비밀번호 · 키가 들 수 있고 로그는 rosout (viz · 녹화) 으로도 나간다
+    logger().info("system/command: 명령 %zu 바이트", command.size());
     const CommandResult result = run_command(command, timeout);
+    logger().info("system/command: 끝 (exit %d)", result.exit_code);
     Json reply = Json::object();
     reply["ok"] = !result.timed_out && result.exit_code == 0;
     reply["exit_code"] = result.exit_code;
@@ -372,14 +418,10 @@ msgs::String SystemAgentNode::terminal_call(const std::string& method, const msg
                               : access("/bin/bash", X_OK) == 0                     ? "/bin/bash"
                                                                                    : "/bin/sh";
     const char* home = std::getenv("HOME");
-    std::vector<std::string> env;
-    for (char** item = environ; *item != nullptr; ++item) {
-      if (std::strncmp(*item, "TERM=", 5) != 0) env.emplace_back(*item);
-    }
+    auto env = child_environment();
+    std::erase_if(env, [](const std::string& item) { return item.starts_with("TERM="); });
     env.emplace_back("TERM=xterm-256color");
-    std::vector<char*> envp;
-    for (auto& item : env) envp.push_back(item.data());
-    envp.push_back(nullptr);
+    const auto envp = pointers(env);
     std::string login = "-l";
     char* argv[] = {const_cast<char*>(shell.c_str()), login.data(), nullptr};
     int fd = -1;
@@ -395,9 +437,11 @@ msgs::String SystemAgentNode::terminal_call(const std::string& method, const msg
     fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
     fcntl(fd, F_SETFD, FD_CLOEXEC);  // 다른 터미널 · 명령의 자식에 새지 않게
     const int id = next_terminal_++;
-    terminals_[id] = Terminal{pid, fd, std::chrono::steady_clock::now(), {}, false};
+    const std::uint64_t caller = net::message_origin().id;
+    terminals_[id] = Terminal{pid, fd, std::chrono::steady_clock::now(), {}, false, caller != 0 ? caller : context().id()};
     logger().info("system/terminal: %d 열림 (%s, pid %d)", id, shell.c_str(), static_cast<int>(pid));
     reply["id"] = id;
+    reply["app"] = net::app_tag(context().name(), context().id(), 16);  // 입력 토픽을 이 App 에게만 보내게 (publish 의 to)
     return msgs::String{reply.dump()};
   }
   const auto found = terminals_.find(static_cast<int>(json["id"].as_int(-1)));
@@ -427,7 +471,7 @@ msgs::String SystemAgentNode::terminal_call(const std::string& method, const msg
 }
 
 void SystemAgentNode::pump_terminals() {
-  std::vector<msgs::String> out;
+  std::vector<std::pair<std::uint64_t, msgs::String>> out;  // (연 App, 메시지)
   {
     std::lock_guard<std::mutex> lock(terminals_mutex_);
     const auto now_time = std::chrono::steady_clock::now();
@@ -447,7 +491,7 @@ void SystemAgentNode::pump_terminals() {
         Json message = Json::object();
         message["id"] = it->first;
         message["data"] = terminal.pending.substr(sent, size);
-        out.push_back(msgs::String{message.dump()});
+        out.emplace_back(terminal.opener, msgs::String{message.dump()});
         sent += size;
       }
       terminal.pending.erase(0, ready);
@@ -467,16 +511,18 @@ void SystemAgentNode::pump_terminals() {
       message["id"] = it->first;
       message["exit"] = exit_code_of(status);
       if (!exited) message["reason"] = terminal.closing ? "close" : "idle";
-      out.push_back(msgs::String{message.dump()});
+      out.emplace_back(terminal.opener, msgs::String{message.dump()});
       logger().info("system/terminal: %d 닫힘 (%s)", it->first, exited ? "셸 끝" : terminal.closing ? "close" : "입력 없음");
       it = terminals_.erase(it);
     }
   }
   // 깊게: 선이 잠깐 막혀도 (Wi-Fi · 카메라 영상) 출력 조각을 버리지 않게 (KEEP_LAST 10 이면 오래된 것부터 버린다)
-  for (auto& message : out) publish<msgs::String>("system/terminal/out", std::move(message), srf_engine::QoS{200});
+  // 터미널을 연 App 에게만: 셸 화면에는 무엇이든 찍힐 수 있다
+  for (auto& [opener, message] : out) publish<msgs::String>("system/terminal/out", std::move(message), srf_engine::QoS{200}, net::app_id(opener));
 }
 
 void SystemAgentNode::sample() {
+  if (!publishes(topic_)) return;
   const auto now_time = std::chrono::steady_clock::now();
   const auto cpu = read_cpu_times();
   const std::uint64_t ticks = process_ticks();

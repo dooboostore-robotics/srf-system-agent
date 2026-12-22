@@ -32,14 +32,18 @@ The helpers behind the values are public in `system_agent_node.hpp` as well: `ru
 
 ## Commands and terminal
 
-Authentication is only the connection token (`--token` / `SRF_TOKEN`): **whoever can connect can use a shell.**
+Authentication is only this App's token: **whoever knows it can use a shell**, also through other Apps. So an App on a network **without a token of its own gets no shell** (listening only on `127.0.0.1` counts too: a viewer on that machine passes on commands from outside): `system/command` and `system/terminal/*` are not created, the reason is logged once, and the viewers show it when a terminal is opened. Resources stay on `diagnostics`. An App without a network keeps them, since only its own process can call them. Peer traffic is not encrypted: type passwords only on a network you trust.
+
+Secrets are kept out of sight: `system/command` logs only the length and exit code of a command; environment variables whose name contains `TOKEN`, `KEY`, `PASSWORD` or `SECRET` are not passed to shells; terminal input and output go only between this App and the App that opened the terminal, and `srf bag record -a` leaves `system/terminal/*` out. This hides them from accidental display, not from someone with a shell: a shell of the same user can still read the engine's files and `/proc`.
 
 | Service / topic | Request → reply |
 |---|---|
 | `system/command` | `{cmd, timeout_s=30}` → `{ok, exit_code, output (first 64 KB), ms, timed_out?, truncated?}`. `/bin/sh -c`; `timeout_s` is clamped to 0.1–3600; past it the process group is killed |
-| `system/terminal/open` | `{cols, rows}` → `{ok, id}` — a PTY shell (`$SHELL -l` in `$HOME`, else `/bin/bash`, `/bin/sh`; `TERM=xterm-256color`). Up to 8 at once; `cols` 10–500, `rows` 4–200 |
-| `system/terminal/in` · `resize` · `close` | `{id, data}` · `{id, cols, rows}` · `{id}`. Input also on the topic `system/terminal/in` (no reply; viz uses this) |
-| topic `system/terminal/out` | `{id, data}` every 40 ms; `{id, exit, reason?}` when the shell ends |
+| `system/terminal/open` | `{cols, rows}` → `{ok, id, app}` — a PTY shell (`$SHELL -l` in `$HOME`, else `/bin/bash`, `/bin/sh`; `TERM=xterm-256color`). Up to 8 at once; `cols` 10–500, `rows` 4–200 |
+| `system/terminal/in` · `resize` · `close` | `{id, data}` · `{id, cols, rows}` · `{id}`. Input also on the topic `system/terminal/in` (no reply; viz uses this, published only to the `app` of the open reply) |
+| topic `system/terminal/out` | `{id, data}` every 40 ms; `{id, exit, reason?}` when the shell ends. Only to the App that opened the terminal |
+
+Parameters `enable_diagnostics` and `enable_system_terminal_out` switch the topics off and on at run time.
 
 Parameter `terminal_idle_s` (constructor value is the default, changeable at runtime): a terminal with no input for that long is closed. Strings on the wire are limited to 65535 bytes, so replies and output chunks are cut to fit.
 

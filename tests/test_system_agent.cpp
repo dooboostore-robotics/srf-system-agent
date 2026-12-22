@@ -1,11 +1,16 @@
 // Moved from srf-engine's test_nodes.cpp along with the node (was ResourceMonitor).
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
+#include <sstream>
 #include <string>
 #include <thread>
 #include <vector>
@@ -20,6 +25,7 @@
 #include "srf_engine/util/json.hpp"
 #include "srf_system_agent/nodes/system_agent_node.hpp"
 #include "srf_system_agent/resources.hpp"
+#include "core/terminal_text.hpp"
 
 #include "test_framework.hpp"
 
@@ -73,6 +79,16 @@ SRF_TEST(system_agent_publishes_resources_diagnostics) {
   CHECK(sample->mem_percent > 0 && sample->mem_total_mb > 0);
   CHECK(!sample->cores.empty());
 #endif
+  // 실행 중에 끄고 켜기
+  monitor.set_parameter("enable_diagnostics", false);
+  got.clear();
+  time_source->set(0.3);
+  time_source->set(0.4);
+  CHECK(got.empty());
+  monitor.set_parameter("enable_diagnostics", true);
+  time_source->set(0.5);
+  CHECK(!got.empty() && got.back().name == "Resources");
+  CHECK(context.parameters().declared("system_agent").count("enable_system_terminal_out") == 1);
 }
 
 SRF_TEST(system_command_exit_code_timeout_and_truncation) {
@@ -194,4 +210,216 @@ SRF_TEST(parse_resources_reads_all_keys) {
   CHECK_EQ(std::string("1 2 3"), sample->load_avg);
   CHECK_EQ(1, sample->level);
   CHECK(!srf_system_agent::parse_resources(srf_engine::msgs::DiagnosticArray{}).has_value());
+}
+
+// ---- 비밀값이 보이지 않는다 · 토큰 없이는 셸을 주지 않는다 ----
+namespace {
+
+using srf_engine::Json;
+using srf_engine::msgs::String;
+
+bool wait_until(const std::function<bool()>& done, double seconds = 10.0) {
+  for (int i = 0; i < seconds * 50; ++i) {
+    if (done()) return true;
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  }
+  return done();
+}
+
+std::string read_file(const std::filesystem::path& path) {
+  std::ifstream in(path);
+  return {std::istreambuf_iterator<char>(in), {}};
+}
+
+bool has(const std::string& text, const std::string& part) { return text.find(part) != std::string::npos; }
+
+// 토픽 하나에서 받은 글을 모두 잇는다. Context 보다 먼저 만든다 (Context 의 스레드가 마지막까지 부른다)
+struct Heard {
+  std::mutex mutex;
+  std::string text;
+  srf_engine::Subscription<String> subscription;
+  void listen(srf_engine::Context& context, const std::string& topic) {
+    subscription = context.topics().subscribe<String>(topic, [this](const String& message) {
+      std::lock_guard<std::mutex> lock(mutex);
+      text += message.data;
+    }, srf_engine::QOS_KEEP_ALL);
+  }
+  std::string get() {
+    std::lock_guard<std::mutex> lock(mutex);
+    return text;
+  }
+};
+
+srf_engine::Context::Options network_app(const std::string& name, const std::string& token, bool listen, std::uint16_t server = 0) {
+  srf_engine::Context::Options options;
+  options.name = name;
+  options.network.announce = false;
+  if (listen) options.network.host = "127.0.0.1", options.network.token = token;  // 붙기만 하는 App 은 상대의 토큰만 안다
+  if (server != 0) options.network.add_server("127.0.0.1", server, token);
+  return options;
+}
+
+}  // namespace
+
+SRF_TEST(shells_do_not_inherit_secret_environment) {
+  setenv("SRF_TEST_TOKEN", "s3cret-token", 1);
+  setenv("OPENAI_API_KEY", "s3cret-key", 1);
+  setenv("srf_test_password", "s3cret-password", 1);
+  setenv("SRF_TEST_SECRET", "s3cret-secret", 1);
+  setenv("SRF_TEST_PLAIN", "plain-value", 1);
+  const auto env = srf_system_agent::run_command("env", 5.0);
+  CHECK(has(env.output, "plain-value"));
+  CHECK(!has(env.output, "s3cret"));
+
+  Heard out;
+  srf_engine::Context context;
+  out.listen(context, "system/terminal/out");
+  srf_system_agent::SystemAgentNode agent(context);
+  const auto opened = Json::parse(context.services().call<String, String>("system/terminal/open", String{"{}"}).data);
+  const std::string id = std::to_string((*opened)["id"].as_int());
+  context.services().call<String, String>("system/terminal/in", String{R"({"id":)" + id + R"(,"data":"env; echo end$((40+2))\n"})"});
+  CHECK(wait_until([&] { return has(out.get(), "end42"); }));
+  CHECK(has(out.get(), "plain-value"));
+  CHECK(!has(out.get(), "s3cret"));
+  for (const char* name : {"SRF_TEST_TOKEN", "OPENAI_API_KEY", "srf_test_password", "SRF_TEST_SECRET", "SRF_TEST_PLAIN"}) unsetenv(name);
+}
+
+SRF_TEST(system_command_log_has_no_command_text) {
+  std::string log;
+  srf_engine::Context context;
+  auto subscription = context.topics().subscribe<srf_engine::msgs::Log>("rosout", [&](const srf_engine::msgs::Log& line) { log += line.msg + "\n"; }, srf_engine::QOS_KEEP_ALL);
+  srf_system_agent::SystemAgentNode agent(context);
+  context.services().call<String, String>("system/command", String{R"({"cmd":"echo s3cret-password >/dev/null; exit 7"})"});
+  CHECK(has(log, "명령 39 바이트"));
+  CHECK(has(log, "exit 7"));
+  CHECK(!has(log, "s3cret"));
+}
+
+// 터미널 입출력은 로봇과 터미널을 연 App 사이에만 간다: 같은 로봇에 붙어 두 토픽을 구독한 App 도 못 본다
+SRF_TEST(terminal_topics_reach_only_the_robot_and_the_opener) {
+  Heard out, spy_in, spy_out, marker;
+  auto robot_options = network_app("robot", std::string(40, 't'), true);
+  robot_options.network.relay = true;  // viewer 와 spy 를 잇는다
+  srf_engine::Context robot(robot_options);
+  srf_system_agent::SystemAgentNode agent(robot);
+  srf_engine::Context viewer(network_app("viewer", std::string(40, 't'), false, robot.peer_network()->port()));
+  srf_engine::Context spy(network_app("spy", std::string(40, 't'), false, robot.peer_network()->port()));
+  out.listen(viewer, "system/terminal/out");
+  spy_in.listen(spy, "system/terminal/in");
+  spy_out.listen(spy, "system/terminal/out");
+  marker.listen(spy, "marker");
+  std::string reply;
+  CHECK(wait_until([&] {
+    try {
+      reply = viewer.services().call<String, String>("system/terminal/open", String{"{}"}).data;
+      return true;
+    } catch (const std::exception&) {  // 아직 붙는 중
+      return false;
+    }
+  }));
+  const auto opened = Json::parse(reply);
+  CHECK((*opened)["ok"].as_bool());
+  const auto app = srf_engine::net::parse_app((*opened)["app"].as_string());
+  CHECK_EQ(robot.id(), app.id);
+  const std::string id = std::to_string((*opened)["id"].as_int());
+  viewer.topics().publish<String>("system/terminal/in", String{R"({"id":)" + id + R"(,"data":"echo s3cret-$((40+2))\n"})"}, srf_engine::QOS_KEEP_ALL, app);
+  CHECK(wait_until([&] { return has(out.get(), "s3cret-42"); }));
+  // spy 가 붙어 있고 늦게 오는 것이 없는지: 보통 토픽은 두 쪽에서 모두 온다
+  CHECK(wait_until([&] {
+    robot.topics().publish<String>("marker", String{"from-robot "});
+    viewer.topics().publish<String>("marker", String{"from-viewer "});
+    return has(marker.get(), "from-robot") && has(marker.get(), "from-viewer");
+  }));
+  CHECK_EQ(std::string(), spy_in.get());
+  CHECK_EQ(std::string(), spy_out.get());
+}
+
+// 다른 App 이 붙을 수 있는데 (listen · 나가는 연결) 토큰이 없으면 셸을 내지 않는다. 자원 표시는 그대로
+SRF_TEST(no_shell_without_a_token) {
+  const auto offers_shell = [](srf_engine::Context& context) {
+    struct Seen {
+      std::atomic<int> diagnostics{0};
+      std::mutex mutex;
+      std::string log;
+    };
+    const auto seen = std::make_shared<Seen>();  // 구독이 같이 쥔다: Context 가 이 람다보다 오래 산다
+    context.topics().subscribe<srf_engine::msgs::Log>("rosout", [seen](const srf_engine::msgs::Log& message) {
+      std::lock_guard<std::mutex> lock(seen->mutex);
+      seen->log += message.msg;
+    }, srf_engine::QOS_KEEP_ALL);
+    context.topics().subscribe<srf_engine::msgs::DiagnosticArray>("diagnostics", [seen](const srf_engine::msgs::DiagnosticArray& array) {
+      for (const auto& status : array.status) if (status.name == "Resources") ++seen->diagnostics;
+    });
+    srf_system_agent::SystemAgentNode agent(context, "diagnostics", 0.05);
+    const bool command = context.services().has_service("system/command");
+    CHECK_EQ(command, context.services().has_service("system/terminal/open"));
+    CHECK_EQ(command, context.services().has_service("system/terminal/in"));
+    CHECK(wait_until([&] { return seen->diagnostics > 0; }));
+    std::lock_guard<std::mutex> lock(seen->mutex);
+    CHECK_EQ(command, !has(seen->log, srf_system_agent::SHELL_NEEDS_TOKEN));  // 까닭과 켜는 법을 알린다
+    return command;
+  };
+  srf_engine::Context alone;
+  CHECK(offers_shell(alone));  // 네트워크가 없다: 밖에서 못 부른다
+  srf_engine::Context open_listen(network_app("a", "", true));
+  CHECK(!offers_shell(open_listen));  // 127.0.0.1 만 열어도 — 이 PC 의 viz 가 밖의 명령을 중계한다
+  srf_engine::Context open_dial(network_app("b", "", false, open_listen.peer_network()->port()));
+  CHECK(!offers_shell(open_dial));  // 나가는 연결로도 명령이 들어온다
+  auto half = network_app("d", std::string(40, 't'), true);
+  half.network.add_server("127.0.0.1", open_listen.peer_network()->port());
+  srf_engine::Context half_open(half);
+  CHECK(offers_shell(half_open));  // 토큰 없는 서버에 붙어 있어도, 엔진이 내 토큰으로 확인된 호출만 처리한다
+  srf_engine::Context behind(half);
+  srf_system_agent::SystemAgentNode agent(behind);
+  srf_engine::Node stranger(open_listen, "stranger");
+  bool refused = false;
+  for (int i = 0; i < 100 && !refused; ++i) {  // 그 서버를 거쳐 들어온, 토큰을 모르는 호출은 거절된다
+    try {
+      (void)stranger.call_service<srf_engine::msgs::String, srf_engine::msgs::String>("system/command", srf_engine::msgs::String{"{\"cmd\":\"true\"}"});
+      break;
+    } catch (const std::exception& error) {
+      refused = has(error.what(), "토큰이 있는 App");
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  }
+  CHECK(refused);
+  srf_engine::Context with_token(network_app("c", std::string(40, 't'), true));
+  CHECK(offers_shell(with_token));
+}
+
+#ifdef __linux__
+// 다시 켜기: 가짜 엔진 (비밀이 환경과 명령줄에) 을 끄고 같은 환경 · 명령줄로 다시 켠다. 화면에 찍히는 글에는 비밀이 없다
+SRF_TEST(restart_engine_keeps_the_token_and_does_not_show_it) {
+  const std::string js = read_file(SRF_SYSTEM_AGENT_SOURCE_DIR "/viz/web/www/plugins/resources.js");
+  std::string web;  // web 의 RESTART_ENGINE: 문자열 조각들을 이어 푼다
+  const auto begin = js.find("const RESTART_ENGINE = ");
+  bool quoted = false;
+  for (std::size_t i = begin; i < js.size() && (quoted || js[i] != ';'); ++i) {
+    if (js[i] == '"') quoted = !quoted;
+    else if (quoted) web += js[i] == '\\' ? js[++i] : js[i];
+  }
+  CHECK_EQ(std::string(srf_system_agent::viz::RESTART_ENGINE), web);
+
+  const auto dir = std::filesystem::temp_directory_path() / ("srf_restart_test_" + std::to_string(getpid()));
+  std::filesystem::create_directories(dir);
+  std::ofstream(dir / "command") << web;
+  std::ofstream(dir / "engine.sh") << "cd " << dir.string() << R"sh(
+echo "$SRF_TEST_TOKEN $*" >>runs; echo $$ >pid
+[ "$(wc -l <runs)" = 1 ] && env -u SRF_TEST_TOKEN /bin/sh -c "$(cat command)" >shown 2>&1
+for i in $(seq 100); do sleep 0.1; done
+)sh";
+  CHECK_EQ(0, std::system(("SRF_TEST_TOKEN=s3cret-env bash " + (dir / "engine.sh").string() + " --token s3cret-arg >" + (dir / "log").string() + " 2>&1 &").c_str()));
+  const std::string once = "s3cret-env --token s3cret-arg\n";
+  CHECK(wait_until([&] { return read_file(dir / "runs") == once + once; }));
+  const std::string shown = read_file(dir / "shown");
+  CHECK(has(shown, "엔진 pid "));
+  CHECK(!has(shown, "s3cret"));
+  CHECK_EQ(0, std::system(("kill $(cat " + (dir / "pid").string() + ")").c_str()));
+  std::filesystem::remove_all(dir);
+}
+#endif
+
+SRF_TEST(saved_command_buttons_warn_about_passwords) {  // web 과 Qt 가 같은 문구
+  for (const char* path : {"/viz/web/www/plugins/resources.js", "/viz/qt/terminal_panel.cpp"})
+    CHECK(has(read_file(std::string(SRF_SYSTEM_AGENT_SOURCE_DIR) + path), "비밀번호 · 토큰을 넣지 마세요 — 이 컴퓨터에 그대로 저장됩니다"));
 }

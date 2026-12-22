@@ -44,7 +44,8 @@ if(SRF_SYSTEM_AGENT_BUILD_TESTS)
   add_executable(srf_system_agent_tests
     tests/test_system_agent.cpp
     ${SRF_ENGINE_SOURCE_DIR}/tests/test_main.cpp)
-  target_include_directories(srf_system_agent_tests PRIVATE ${SRF_ENGINE_SOURCE_DIR}/tests)
+  target_include_directories(srf_system_agent_tests PRIVATE ${SRF_ENGINE_SOURCE_DIR}/tests ${CMAKE_CURRENT_SOURCE_DIR}/viz)  # viz/core/terminal_text.hpp (no viewer needed)
+  target_compile_definitions(srf_system_agent_tests PRIVATE SRF_SYSTEM_AGENT_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
   target_link_libraries(srf_system_agent_tests PRIVATE srf_system_agent::srf_system_agent)
   target_compile_options(srf_system_agent_tests PRIVATE -Wall -Wextra -Wpedantic)
   add_test(NAME srf_system_agent_tests COMMAND srf_system_agent_tests)

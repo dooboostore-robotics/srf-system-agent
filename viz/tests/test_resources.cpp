@@ -37,7 +37,7 @@ SRF_TEST(resources_screen_shows_gauges_history_and_state) {
     drive.draw();
   }
   CHECK(drive.shows("4000 / 8000 MB"));
-  CHECK(drive.shows("95 %"));
-  CHECK(drive.shows("CPU 최근 60개  █"));  // 95 % → 맨 위 블록
+  CHECK(drive.shows("95%"));
+  CHECK(drive.shows("·█  최고 95%"));    // 최근 기록: 95 % → 맨 위 칸
   CHECK(drive.shows("CPU 95% RAM 50%"));    // 상태바 칸
 }

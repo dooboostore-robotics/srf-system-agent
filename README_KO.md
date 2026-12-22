@@ -32,14 +32,18 @@ srf_system_agent::SystemAgentNode agent(context, "diagnostics", /*period=*/1.0, 
 
 ## 명령과 터미널
 
-인증은 접속 토큰(`--token` / `SRF_TOKEN`)뿐이다: **접속할 수 있는 사람은 누구나 셸을 쓸 수 있다.**
+인증은 이 App의 토큰뿐이다: **그 토큰을 아는 사람은 누구나**, 다른 App을 거쳐서도 **셸을 쓸 수 있다.** 그래서 네트워크를 쓰면서 자기 토큰이 없는 App은 **셸을 주지 않는다**(`127.0.0.1`만 열어도 같다: 그 PC의 뷰어가 밖에서 온 명령을 넘긴다): `system/command`와 `system/terminal/*`를 만들지 않고, 까닭을 로그에 한 번 남기며, 뷰어는 터미널을 열 때 그 까닭을 보여 준다. 자원 표시(`diagnostics`)는 그대로다. 네트워크가 없는 App은 자기 프로세스만 부를 수 있으므로 그대로 있다. App 사이 통신은 암호화되지 않는다: 비밀번호는 믿는 망에서만 친다.
+
+비밀값은 보이지 않게 한다: `system/command`는 명령의 길이와 종료 코드만 로그에 남긴다. 이름에 `TOKEN`, `KEY`, `PASSWORD`, `SECRET`이 든 환경 변수는 셸에 넘기지 않는다. 터미널 입출력은 이 App과 터미널을 연 App 사이에만 가고, `srf bag record -a`는 `system/terminal/*`를 담지 않는다. 실수로 보이는 것을 막는 것이지 셸을 가진 사람을 막는 것은 아니다: 같은 사용자의 셸은 엔진의 파일과 `/proc`을 읽을 수 있다.
 
 | Service / topic | 요청 → 응답 |
 |---|---|
 | `system/command` | `{cmd, timeout_s=30}` → `{ok, exit_code, output (first 64 KB), ms, timed_out?, truncated?}`. `/bin/sh -c`로 실행한다. `timeout_s` 는 0.1–3600 으로 제한되고, 지나면 프로세스 그룹을 kill 한다 |
-| `system/terminal/open` | `{cols, rows}` → `{ok, id}` — PTY 셸(`$HOME`에서 `$SHELL -l`, 없으면 `/bin/bash`, `/bin/sh`; `TERM=xterm-256color`). 동시에 8개까지; `cols` 10–500, `rows` 4–200 |
-| `system/terminal/in` · `resize` · `close` | `{id, data}` · `{id, cols, rows}` · `{id}`. 입력은 topic `system/terminal/in`으로도 받는다(응답 없음; viz가 이것을 쓴다) |
-| topic `system/terminal/out` | 40 ms마다 `{id, data}`, 셸이 끝나면 `{id, exit, reason?}` |
+| `system/terminal/open` | `{cols, rows}` → `{ok, id, app}` — PTY 셸(`$HOME`에서 `$SHELL -l`, 없으면 `/bin/bash`, `/bin/sh`; `TERM=xterm-256color`). 동시에 8개까지; `cols` 10–500, `rows` 4–200 |
+| `system/terminal/in` · `resize` · `close` | `{id, data}` · `{id, cols, rows}` · `{id}`. 입력은 topic `system/terminal/in`으로도 받는다(응답 없음; viz가 이것을 쓰고, open 응답의 `app`에게만 보낸다) |
+| topic `system/terminal/out` | 40 ms마다 `{id, data}`, 셸이 끝나면 `{id, exit, reason?}`. 터미널을 연 App에게만 |
+
+파라미터 `enable_diagnostics` · `enable_system_terminal_out` 으로 토픽을 실행 중에 끄고 켠다.
 
 파라미터 `terminal_idle_s`(생성자 값이 기본값이고, 실행 중에 바꿀 수 있다): 그 시간 동안 입력이 없는 터미널은 닫힌다. 전송되는 문자열은 65535 바이트로 제한되므로 응답과 출력 조각은 그에 맞게 잘린다.
 

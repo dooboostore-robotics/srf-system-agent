@@ -26,21 +26,23 @@ const STYLE = `
 `;
 
 // 장비 명령 버튼: 웹 터미널에 쳐 준다. confirm 이 있으면 확인 창 뒤. oneShot 은 터미널이 아니라 system/command 로 (엔진의 자식 sh 라 $PPID = 엔진).
-// 엔진 다시 켜기: 엔진 (pid $PPID) 의 명령줄 · 작업 폴더 · 표준 출력 파일 (pak: artifacts/logs/engine.log) 을 읽어 두고, 분리된 (setsid) 셸이 끄고 같은 것으로 다시 켠다
-const RESTART_ENGINE = "setsid -f sh -c 'p=$1; c=$(mktemp) && cat /proc/$p/cmdline >$c || exit 1; d=$(readlink /proc/$p/cwd); "
+// 엔진 다시 켜기: viz/core/terminal_text.hpp 의 RESTART_ENGINE 과 같은 글 (까닭은 거기). 명령줄은 화면에 찍지 않는다 — 토큰이 들 수 있다
+const RESTART_ENGINE = "setsid -f bash -c '{ while IFS= read -r -d \"\" e; do export \"$e\"; done; true; } </proc/$1/environ || exit 1; "
+  + "p=$1; c=$(mktemp) && cat /proc/$p/cmdline >$c || exit 1; d=$(readlink /proc/$p/cwd); "
   + "l=$(readlink /proc/$p/fd/1); case \"$l\" in /*) ;; *) l=/dev/null ;; esac; sleep 1; kill $p; "
   + "for i in $(seq 50); do kill -0 $p 2>/dev/null || break; sleep 0.2; done; kill -9 $p 2>/dev/null; "
-  + "cd \"$d\" && exec <$c && rm -f $c && exec xargs -0 env >\"$l\" 2>&1' sh $PPID </dev/null >/dev/null 2>&1; "
-  + "echo \"엔진 pid $PPID: 1 초 뒤 끄고 같은 명령 ($(tr '\\0' ' ' </proc/$PPID/cmdline)) 으로 다시 켭니다\"";
+  + "cd \"$d\" && exec <$c && rm -f $c && exec xargs -0 env >\"$l\" 2>&1' bash $PPID </dev/null >/dev/null 2>&1; "
+  + "echo \"엔진 pid $PPID: 1 초 뒤 끄고 같은 명령으로 다시 켭니다\"";
 const PRESETS = [
   { title: '네트워크', cmd: 'ip -br addr' },
   { title: 'WiFi', cmd: 'nmcli -f IN-USE,SSID,SIGNAL,RATE dev wifi 2>/dev/null || iwconfig' },
   { title: '디스크', cmd: 'df -h' },
   { title: 'uptime', cmd: 'uptime' },
   { title: '엔진 다시 켜기', cmd: RESTART_ENGINE, oneShot: true, confirm: '엔진을 끄고 같은 명령으로 다시 켭니다. 몇 초 동안 연결이 끊깁니다.' },
-  { title: '재부팅', cmd: 'sudo reboot', confirm: '로봇을 재부팅합니다 (터미널에 sudo 비밀번호).' },
-  { title: '전원 끄기', cmd: 'sudo shutdown -h now', confirm: '로봇 전원을 끕니다 — 다시 켜려면 손으로. (터미널에 sudo 비밀번호)' },
+  { title: '재부팅', cmd: 'sudo reboot', confirm: '로봇을 재부팅합니다 (터미널이 sudo 비밀번호를 물을 수 있습니다).' },
+  { title: '전원 끄기', cmd: 'sudo shutdown -h now', confirm: '로봇 전원을 끕니다 — 다시 켜려면 손으로 (터미널이 sudo 비밀번호를 물을 수 있습니다).' },
 ];
+const SAVE_WARNING = '비밀번호 · 토큰을 넣지 마세요 — 이 컴퓨터에 그대로 저장됩니다';
 const SAVED_KEY = 'srf.resources.commands';  // 직접 만든 버튼 [{title, cmd}]
 
 function installStyle() {
@@ -179,11 +181,12 @@ function initTerminal(host) {
   const buttons = element('div', 'res-cmds');
   const box = element('div', 'res-term');
   box.hidden = true;
-  const note = element('div', 'res-note', '버튼은 터미널에 명령을 쳐 준다 (sudo 는 비밀번호를 터미널에). 우클릭 = 만든 버튼 지우기. 10 분 입력이 없으면 닫힌다.');
+  const note = element('div', 'res-note', '버튼은 터미널에 명령을 쳐 준다. 터미널에 친 글 (sudo 비밀번호도) 은 이 로봇에게만 가지만 암호화되지 않으니 믿는 망에서만 친다. 우클릭 = 만든 버튼 지우기. 10 분 입력이 없으면 닫힌다.');
   body.append(buttons, box, note);
   let term = null;
   let fit = null;
   let id = null;
+  let app = '';  // 셸이 있는 App "이름#id" — 입력 · 크기 · 닫기는 여기로만, 출력도 여기 것만 (번호는 로봇마다 1 부터라 겹친다)
   let opening = null;
   let queue = '';
   let flushTimer = 0;
@@ -194,7 +197,7 @@ function initTerminal(host) {
     flushTimer = 0;
     if (id === null) { queue = ''; return; }
     for (let at = 0; at < queue.length; at += 4096) {
-      host.sendString('system/terminal/in', JSON.stringify({ id, data: queue.slice(at, at + 4096) }));
+      host.sendString(`system/terminal/in\0${app}`, JSON.stringify({ id, data: queue.slice(at, at + 4096) }));
     }
     queue = '';
   };
@@ -219,7 +222,7 @@ function initTerminal(host) {
         box.hidden = false;
         term.open(box);
         term.onData(type);
-        term.onResize(({ cols, rows }) => { if (id !== null) host.rpc('system/terminal/resize', { id, cols, rows }).catch(() => {}); });
+        term.onResize(({ cols, rows }) => { if (id !== null) host.rpc('system/terminal/resize', { id, cols, rows }, undefined, app).catch(() => {}); });
         new ResizeObserver(() => { if (!box.hidden) fit.fit(); }).observe(box);
       }
       box.hidden = false;
@@ -229,6 +232,7 @@ function initTerminal(host) {
         term.write(`[열기 실패: ${reply.error}]\r\n`);
         return false;
       }
+      app = reply.app;
       id = reply.id;
       toggle.textContent = '터미널 닫기';
       term.focus();
@@ -237,10 +241,10 @@ function initTerminal(host) {
     try { return await opening; } finally { opening = null; }
   };
 
-  host.onTopic('system/terminal/out', (message) => {
+  host.onTopic('system/terminal/out', (message, origin) => {
     let value;
     try { value = JSON.parse(message.data); } catch { return; }
-    if (id === null || value.id !== id) return;
+    if (id === null || value.id !== id || (origin && origin !== app)) return;
     if (value.exit !== undefined) {
       term.write(`\r\n[셸 끝: exit ${value.exit}${value.reason ? ` · ${value.reason === 'idle' ? '입력 없음' : value.reason}` : ''}]\r\n`);
       id = null;
@@ -248,7 +252,7 @@ function initTerminal(host) {
     } else {
       term.write(value.data);
     }
-  });
+  }, { allOrigins: true });  // 다른 로봇을 보는 동안에도
 
   const run = async (preset) => {
     if (preset.confirm && !window.confirm(`${preset.title}: ${preset.confirm}\n\n${preset.cmd}`)) return;
@@ -265,13 +269,15 @@ function initTerminal(host) {
   const toggle = element('button', '', '터미널 열기');
   toggle.addEventListener('click', () => {
     if (id === null) { open(); return; }
-    host.rpc('system/terminal/close', { id }).catch(() => {});  // {id, exit} 가 오면 정리된다
+    host.rpc('system/terminal/close', { id }, undefined, app).catch(() => ({ ok: false })).then((reply) => {  // {id, exit} 가 오면 정리된다
+      if (!reply.ok) { id = null; toggle.textContent = '터미널 열기'; }  // 엔진이 다시 켜져 그 셸이 없다
+    });
   });
   const render = () => {
     const add = element('button', '', '+ 버튼');
-    add.title = '명령을 버튼으로 저장 (이 브라우저에만)';
+    add.title = `명령을 버튼으로 저장 (이 브라우저에만). ${SAVE_WARNING}`;
     add.addEventListener('click', () => {
-      const cmd = window.prompt('터미널에 칠 명령');
+      const cmd = window.prompt(`터미널에 칠 명령\n${SAVE_WARNING}`);
       if (!cmd) return;
       const title = window.prompt('버튼 이름', cmd.slice(0, 20));
       if (!title) return;

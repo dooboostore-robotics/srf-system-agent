@@ -1,6 +1,6 @@
 #pragma once
 
-// 명령 · 터미널 독 (Qt) 의 Qt 없는 부분: 셸 출력에서 화면 제어 글자 걸러 내기, 사용자 버튼 [{title, cmd}] 읽고 쓰기 (web 의 localStorage 와 같은 모양).
+// 명령 · 터미널 독 (Qt) 의 Qt 없는 부분: 셸 출력에서 화면 제어 글자 걸러 내기, 사용자 버튼 [{title, cmd}] 읽고 쓰기 (web 의 localStorage 와 같은 모양), 엔진 다시 켜기 명령.
 #include <string>
 #include <vector>
 
@@ -57,6 +57,17 @@ inline std::string terminal_text(std::string& pending, const std::string& data) 
   }
   return out;
 }
+
+// 엔진 다시 켜기: 엔진 (pid $PPID) 의 환경 · 명령줄 · 작업 폴더 · 표준 출력 파일을 읽어 두고, 분리된 (setsid) 셸이 끄고 같은 것으로 다시 켠다.
+// 명령줄은 화면에 찍지 않는다 (토큰이 들 수 있다). 자식 셸에는 비밀 환경 변수가 없어 (SRF_TOKEN …) 엔진 것을 도로 읽는다 — 못 읽으면 끄지 않는다
+// (토큰 없이 켜지면 안 된다). NUL 로 나뉜 것을 읽느라 bash. web 의 RESTART_ENGINE 과 같은 글이다 (시험이 견준다)
+inline constexpr const char* RESTART_ENGINE =
+    R"sh(setsid -f bash -c '{ while IFS= read -r -d "" e; do export "$e"; done; true; } </proc/$1/environ || exit 1; )sh"
+    R"sh(p=$1; c=$(mktemp) && cat /proc/$p/cmdline >$c || exit 1; d=$(readlink /proc/$p/cwd); )sh"
+    R"sh(l=$(readlink /proc/$p/fd/1); case "$l" in /*) ;; *) l=/dev/null ;; esac; sleep 1; kill $p; )sh"
+    R"sh(for i in $(seq 50); do kill -0 $p 2>/dev/null || break; sleep 0.2; done; kill -9 $p 2>/dev/null; )sh"
+    R"sh(cd "$d" && exec <$c && rm -f $c && exec xargs -0 env >"$l" 2>&1' bash $PPID </dev/null >/dev/null 2>&1; )sh"
+    R"sh(echo "엔진 pid $PPID: 1 초 뒤 끄고 같은 명령으로 다시 켭니다")sh";
 
 struct SavedCommand {
   std::string title;

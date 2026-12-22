@@ -1,0 +1,25 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). No version has been released yet.
+
+## [Unreleased]
+
+### Added
+
+- Every topic can be switched off and on while the node runs (`enable_diagnostics`, `enable_system_terminal_out`, …; see srf-engine).
+
+### Security
+
+- An App on a network without a token of its own (also when it listens only on `127.0.0.1`) offers no shell: `system/command` and `system/terminal/*` are not created. The log and the viewers say why and how to turn it on.
+- Terminal input and output go only between the robot and the App that opened the terminal. The `system/terminal/open` reply has a new field `app`; publish `system/terminal/in` to that App.
+- `system/command` logs the length and exit code of a command, not its text.
+- Shells do not inherit environment variables whose name contains `TOKEN`, `KEY`, `PASSWORD` or `SECRET`.
+- "Restart engine" (web, Qt) no longer shows the engine's command line. The restarted engine gets its own environment back, secrets included; needs `bash` on the robot.
+- The web and Qt viewers warn not to put passwords in saved command buttons.
+
+### Fixed
+
+- Qt terminal panel: with several robots, terminal and command calls go to the robot on screen instead of the nearest one.

@@ -9,6 +9,7 @@
 #include "srf_engine/net/topic_codec.hpp"
 #include "srf_engine/qos.hpp"
 #include "srf_engine/util/json.hpp"
+#include "srf_system_agent/nodes/system_agent_node.hpp"
 #include "srf_viz/web/web_rpc.hpp"
 
 namespace srf_system_agent::viz {
@@ -29,7 +30,7 @@ void ResourcesWebPlugin::configure(srf_viz::web::VizWebHost& host) {
       } catch (const std::exception& error) {
         srf_engine::Json result = srf_engine::Json::object();
         result["ok"] = false;
-        result["error"] = std::string(service) + " 없음: " + error.what();
+        result["error"] = std::string(service) + " 없음: " + error.what() + " — " + SHELL_NEEDS_TOKEN;
         return result;
       }
     });
