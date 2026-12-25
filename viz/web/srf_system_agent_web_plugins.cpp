@@ -15,7 +15,7 @@
 
 namespace srf_system_agent::viz {
 
-ResourcesWebPlugin::ResourcesWebPlugin() : VizWebPlugin({"resources", srf_viz::i18n::tr_later("Resources"), "/plugins/resources.js"}) {}
+ResourcesWebPlugin::ResourcesWebPlugin() : VizWebPlugin({"resources", srf_viz::i18n::english("srf-system-agent.common.resources"), "/plugins/resources.js"}) {}
 
 void ResourcesWebPlugin::configure(srf_viz::web::VizWebHost& host) {
   host.add_www(SRF_SYSTEM_AGENT_VIZ_WEB_WWW);
@@ -31,7 +31,7 @@ void ResourcesWebPlugin::configure(srf_viz::web::VizWebHost& host) {
       } catch (const std::exception& error) {
         srf_engine::Json result = srf_engine::Json::object();
         result["ok"] = false;
-        result["error"] = srf_viz::i18n::text("%s: not there: %s. %s", service, error.what(), srf_viz::tr(SHELL_NEEDS_CLIENTS));
+        result["error"] = srf_viz::i18n::text("srf-system-agent.common.not_there", service, error.what(), srf_viz::tr(SHELL_NEEDS_CLIENTS));
         return result;
       }
     });

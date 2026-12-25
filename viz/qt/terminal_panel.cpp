@@ -117,12 +117,12 @@ TerminalPanel::TerminalPanel(srf_engine::Node& node, QWidget* parent) : QWidget(
     call("system/terminal/resize", request, [](const Json&) {}, app_);
   };
   layout->addWidget(screen_, 1);
-  auto* note = new QLabel(QObject::tr("A button types its command into the terminal. What you type (also a sudo password) goes only to this robot, but unencrypted: type it only on a network you trust. Right click: delete a button you made. Closes after 10 minutes without input."), this);
+  auto* note = new QLabel(QObject::tr("srf-system-agent.common.a_button_types_its_command"), this);
   note->setWordWrap(true);
   note->setStyleSheet("color: #8e9bb0;");
   layout->addWidget(note);
 
-  toggle_ = new QPushButton(QObject::tr("Open terminal"), this);
+  toggle_ = new QPushButton(QObject::tr("srf-system-agent.common.open_terminal"), this);
   connect(toggle_, &QPushButton::clicked, this, [this] {
     if (id_ < 0) return open([] {});
     Json request = Json::object();
@@ -130,7 +130,7 @@ TerminalPanel::TerminalPanel(srf_engine::Node& node, QWidget* parent) : QWidget(
     call("system/terminal/close", request, [this](const Json& reply) {  // {id, exit} 가 오면 정리된다
       if (reply["ok"].as_bool()) return;
       id_ = -1;  // 엔진이 다시 켜져 그 셸이 없다
-      toggle_->setText(QObject::tr("Open terminal"));
+      toggle_->setText(QObject::tr("srf-system-agent.common.open_terminal"));
     }, app_);
   });
   render_buttons();
@@ -161,7 +161,7 @@ void TerminalPanel::call(const std::string& service, const Json& request, std::f
           json = Json::parse(*reply).value_or(Json::object());
         } else {
           json["ok"] = false;
-          json["error"] = srf_viz::i18n::text("%s: not there: %s. %s", service.c_str(), error.c_str(), srf_viz::tr(SHELL_NEEDS_CLIENTS));
+          json["error"] = srf_viz::i18n::text("srf-system-agent.common.not_there", service.c_str(), error.c_str(), srf_viz::tr(SHELL_NEEDS_CLIENTS));
         }
         done(json);
       });
@@ -181,17 +181,17 @@ void TerminalPanel::open(std::function<void()> then) {
     auto after = std::move(after_open_);
     after_open_.clear();
     if (!reply["ok"].as_bool()) {
-      write(QString("[%1]\n").arg(QObject::tr("cannot open: %1").arg(q(reply["error"].as_string("?")))));
+      write(QString("[%1]\n").arg(QObject::tr("srf-system-agent.terminal.cannot_open").arg(q(reply["error"].as_string("?")))));
       return;
     }
     try {
       app_ = srf_engine::net::parse_app(reply["app"].as_string());
     } catch (const std::invalid_argument& error) {  // 다른 App 이 준 글이다
-      write(QString("[%1]\n").arg(QObject::tr("cannot open: %1").arg(q(srf_engine::i18n::local_message(error)))));
+      write(QString("[%1]\n").arg(QObject::tr("srf-system-agent.terminal.cannot_open").arg(q(srf_engine::i18n::local_message(error)))));
       return;
     }
     id_ = static_cast<int>(reply["id"].as_int(-1));
-    toggle_->setText(QObject::tr("Close terminal"));
+    toggle_->setText(QObject::tr("srf-system-agent.common.close_terminal"));
     screen_->setFocus();
     for (auto& next : after) next();
   });
@@ -245,11 +245,11 @@ void TerminalPanel::drain() {
     if (!value || !value->is_object() || id_ < 0 || (*value)["id"].as_int(-1) != id_) continue;
     if ((*value).contains("exit")) {
       const std::string reason = (*value)["reason"].as_string();
-      write(("\n[" + QObject::tr("shell ended: exit %1%2") + "]\n")
+      write(("\n[" + QObject::tr("srf-system-agent.terminal.shell_ended_exit") + "]\n")
                 .arg((*value)["exit"].as_int())
-                .arg(reason.empty() ? QString() : QString(" · %1").arg(reason == "idle" ? QObject::tr("no input") : q(reason))));
+                .arg(reason.empty() ? QString() : QString(" · %1").arg(reason == "idle" ? QObject::tr("srf-system-agent.common.no_input") : q(reason))));
       id_ = -1;
-      toggle_->setText(QObject::tr("Open terminal"));
+      toggle_->setText(QObject::tr("srf-system-agent.common.open_terminal"));
     } else {
       write(q(terminal_text(pending_, (*value)["data"].as_string())));
     }
@@ -276,13 +276,13 @@ void TerminalPanel::write(const QString& text) {
 
 void TerminalPanel::render_buttons() {
   static const std::vector<Preset> kPresets = {
-      {QObject::tr("Network"), "ip -br addr", "", false},
+      {QObject::tr("srf-system-agent.common.network"), "ip -br addr", "", false},
       {"WiFi", "nmcli -f IN-USE,SSID,SIGNAL,RATE dev wifi 2>/dev/null || iwconfig", "", false},
-      {QObject::tr("Disk"), "df -h", "", false},
+      {QObject::tr("srf-system-agent.common.disk"), "df -h", "", false},
       {"uptime", "uptime", "", false},
-      {QObject::tr("Restart the engine"), RESTART_ENGINE, QObject::tr("Stops the engine and starts it again with the same command. The connection is gone for a few seconds."), true},
-      {QObject::tr("Reboot"), "sudo reboot", QObject::tr("Reboots the robot (the terminal may ask for the sudo password)."), false},
-      {QObject::tr("Power off"), "sudo shutdown -h now", QObject::tr("Turns the robot off. It has to be turned on by hand again (the terminal may ask for the sudo password)."), false},
+      {QObject::tr("srf-system-agent.common.restart_the_engine"), RESTART_ENGINE, QObject::tr("srf-system-agent.common.stops_the_engine_and_starts"), true},
+      {QObject::tr("srf-system-agent.common.reboot"), "sudo reboot", QObject::tr("srf-system-agent.common.reboots_the_robot_the_terminal"), false},
+      {QObject::tr("srf-system-agent.common.power_off"), "sudo shutdown -h now", QObject::tr("srf-system-agent.common.turns_the_robot_off_it"), false},
   };
   while (QLayoutItem* item = buttons_->takeAt(0)) {
     if (item->widget() != toggle_) delete item->widget();
@@ -307,18 +307,18 @@ void TerminalPanel::render_buttons() {
     connect(button, &QPushButton::clicked, this, [this, preset] { run(preset); });
     button->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(button, &QPushButton::customContextMenuRequested, this, [this, preset, index] {
-      if (QMessageBox::question(this, QObject::tr("Delete button"), QObject::tr("Delete the button '%1'?").arg(preset.title)) != QMessageBox::Yes) return;
+      if (QMessageBox::question(this, QObject::tr("srf-system-agent.terminal.delete_button"), QObject::tr("srf-system-agent.terminal.delete_the_button").arg(preset.title)) != QMessageBox::Yes) return;
       auto commands = parse_commands(QSettings("srf", "viz").value(kSavedKey).toString().toStdString());
       if (index < commands.size()) commands.erase(commands.begin() + static_cast<std::ptrdiff_t>(index));
       QSettings("srf", "viz").setValue(kSavedKey, q(dump_commands(commands)));
       QTimer::singleShot(0, this, [this] { render_buttons(); });  // 지금 눌린 버튼을 신호 안에서 지우지 않게
     });
   }
-  auto* add = make(QObject::tr("+ Button"), QObject::tr("Save a command as a button (on this PC only).") + " " + QObject::tr("Do not put in passwords or tokens: they are stored on this computer as they are"));
+  auto* add = make(QObject::tr("srf-system-agent.common.button"), QObject::tr("srf-system-agent.terminal.save_a_command_as_a") + " " + QObject::tr("srf-system-agent.common.do_not_put_in_passwords"));
   connect(add, &QPushButton::clicked, this, [this] {
-    const QString cmd = QInputDialog::getText(this, QObject::tr("+ Button"), QObject::tr("Command to type into the terminal") + "\n" + QObject::tr("Do not put in passwords or tokens: they are stored on this computer as they are"));
+    const QString cmd = QInputDialog::getText(this, QObject::tr("srf-system-agent.common.button"), QObject::tr("srf-system-agent.common.command_to_type_into_the") + "\n" + QObject::tr("srf-system-agent.common.do_not_put_in_passwords"));
     if (cmd.isEmpty()) return;
-    const QString title = QInputDialog::getText(this, QObject::tr("+ Button"), QObject::tr("Button name"), QLineEdit::Normal, cmd.left(20));
+    const QString title = QInputDialog::getText(this, QObject::tr("srf-system-agent.common.button"), QObject::tr("srf-system-agent.common.button_name"), QLineEdit::Normal, cmd.left(20));
     if (title.isEmpty()) return;
     auto commands = parse_commands(QSettings("srf", "viz").value(kSavedKey).toString().toStdString());
     commands.push_back({title.toStdString(), cmd.toStdString()});

@@ -351,7 +351,7 @@ SystemAgentNode::SystemAgentNode(srf_engine::Context& context, std::string topic
   timer_ = create_timer(period > 0.0 ? period : 1.0, [this] { sample(); });
   switch_topic("system/terminal/out", {.warning = "터미널 화면에 아무것도 나오지 않는다"});
   if (!shell_allowed(context)) {
-    logger().warn("system/command · system/terminal 을 열지 않는다: %s", SHELL_NEEDS_CLIENTS);
+    logger().warn("system/command · system/terminal 을 열지 않는다: %s", srf_engine::i18n::english(SHELL_NEEDS_CLIENTS));
     return;
   }
   create_service<msgs::String, msgs::String>("system/command", [this](const msgs::String& request) {

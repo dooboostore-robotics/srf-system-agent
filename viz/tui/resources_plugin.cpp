@@ -41,7 +41,7 @@ void ResourcesTuiPlugin::install(tui::App& app) {
         if (!s || s->cpu < 0) return {};
         return {ResourceReport::gauge("CPU", s->cpu), ResourceReport::gauge("RAM", s->mem_percent)};
       });
-  app.window().main_menu().add<tui::GoMenu>(menu_key_, srf_viz::tr("Resources (CPU · RAM · GPU)"), app.window(), [&app] { return app.navigator().make("resources"); });
+  app.window().main_menu().add<tui::GoMenu>(menu_key_, srf_viz::tr("srf-system-agent.resources.resources_cpu_ram_gpu"), app.window(), [&app] { return app.navigator().make("resources"); });
 }
 
 }  // namespace srf_system_agent::viz

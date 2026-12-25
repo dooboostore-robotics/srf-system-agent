@@ -33,6 +33,7 @@ add_library(srf_system_agent STATIC
   src/resources.cpp
 )
 add_library(srf_system_agent::srf_system_agent ALIAS srf_system_agent)
+srf_engine_translations(srf_system_agent)  # artifacts/lang
 target_include_directories(srf_system_agent PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)

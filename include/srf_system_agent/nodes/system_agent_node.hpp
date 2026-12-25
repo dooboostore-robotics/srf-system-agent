@@ -46,7 +46,7 @@ struct CommandResult {
 [[nodiscard]] CommandResult run_command(const std::string& command, double timeout_s, std::size_t max_bytes = 64 * 1024);
 
 // 누구나 붙는 로봇이 셸을 열지 않는 까닭 · 켜는 법 (로그와 viz 의 열기 실패 문구)
-inline constexpr const char* SHELL_NEEDS_CLIENTS = srf_engine::i18n::tr_later("A robot with security off gives no shell. In its app.yaml, set network.security: true, key_file and clients (name and public key of the apps that may connect)");
+inline constexpr const char* SHELL_NEEDS_CLIENTS = srf_engine::i18n::tr_later("srf-system-agent.system_agent.a_robot_with_security_off");
 
 // 이 장비(그리고 이 프로세스)의 CPU · RAM · swap · 온도 · load · (NVIDIA 가 있으면) GPU 를 주기적으로 diagnostics 로 낸다.
 // Linux 는 /proc · /sys, macOS 는 mach · sysctl 로 읽는다 (macOS 온도는 비공개 API 라 비어 나온다). 장비 하나에 상태 하나("Resources"). 센서·로봇 상태가 같은 diagnostics 토픽에 내는 것과 같은 방식이라 viz 는 그대로 보여 준다.

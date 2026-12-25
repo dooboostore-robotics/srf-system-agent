@@ -35,15 +35,15 @@ const RESTART_ENGINE = "setsid -f bash -c '{ while IFS= read -r -d \"\" e; do ex
   + "cd \"$d\" && exec <$c && rm -f $c && exec xargs -0 env >\"$l\" 2>&1' bash $PPID </dev/null >/dev/null 2>&1; "
   + "echo \"Engine pid $PPID: stops in 1 s and starts again with the same command\"";
 const PRESETS = [
-  { title: tr('Network'), cmd: 'ip -br addr' },
+  { title: tr('srf-system-agent.common.network'), cmd: 'ip -br addr' },
   { title: 'WiFi', cmd: 'nmcli -f IN-USE,SSID,SIGNAL,RATE dev wifi 2>/dev/null || iwconfig' },
-  { title: tr('Disk'), cmd: 'df -h' },
+  { title: tr('srf-system-agent.common.disk'), cmd: 'df -h' },
   { title: 'uptime', cmd: 'uptime' },
-  { title: tr('Restart the engine'), cmd: RESTART_ENGINE, oneShot: true, confirm: tr('Stops the engine and starts it again with the same command. The connection is gone for a few seconds.') },
-  { title: tr('Reboot'), cmd: 'sudo reboot', confirm: tr('Reboots the robot (the terminal may ask for the sudo password).') },
-  { title: tr('Power off'), cmd: 'sudo shutdown -h now', confirm: tr('Turns the robot off. It has to be turned on by hand again (the terminal may ask for the sudo password).') },
+  { title: tr('srf-system-agent.common.restart_the_engine'), cmd: RESTART_ENGINE, oneShot: true, confirm: tr('srf-system-agent.common.stops_the_engine_and_starts') },
+  { title: tr('srf-system-agent.common.reboot'), cmd: 'sudo reboot', confirm: tr('srf-system-agent.common.reboots_the_robot_the_terminal') },
+  { title: tr('srf-system-agent.common.power_off'), cmd: 'sudo shutdown -h now', confirm: tr('srf-system-agent.common.turns_the_robot_off_it') },
 ];
-const SAVE_WARNING = tr('Do not put in passwords or tokens: they are stored on this computer as they are');
+const SAVE_WARNING = tr('srf-system-agent.common.do_not_put_in_passwords');
 const SAVED_KEY = 'srf.resources.commands';  // 직접 만든 버튼 [{title, cmd}]
 
 function installStyle() {
@@ -78,10 +78,10 @@ function makeRow(parent, label) {
 
 export function init(host) {
   installStyle();
-  const body = host.addPanel(tr('Resources'));
+  const body = host.addPanel(tr('srf-system-agent.common.resources'));
   const head = element('div', 'res-head');
   const title = element('div', 'name', '-');
-  const state = element('div', 'muted', tr('waiting'));
+  const state = element('div', 'muted', tr('srf-system-agent.resources.waiting'));
   head.append(title, state);
   const cpu = makeRow(body, 'CPU');
   const cores = element('div', 'res-cores');
@@ -105,7 +105,7 @@ export function init(host) {
     spark.append(line);
   }
   const detail = element('div', 'res-note', '');
-  const legend = element('div', 'res-note', tr('CPU (green) · RAM (yellow), last 2 minutes'));
+  const legend = element('div', 'res-note', tr('srf-system-agent.resources.cpu_green_ram_yellow_last'));
   body.prepend(head);
   body.append(spark, legend, detail);
 
@@ -121,7 +121,7 @@ export function init(host) {
       last = performance.now();
       const v = Object.fromEntries((status.values || []).map((e) => [e.key, e.value]));
       const num = (key) => (v[key] !== undefined ? Number(v[key]) : NaN);
-      title.textContent = status.hardware_id || tr('Resources');
+      title.textContent = status.hardware_id || tr('srf-system-agent.common.resources');
       state.textContent = status.message || '-';
       state.style.color = status.level >= 2 ? 'var(--bad)' : status.level === 1 ? 'var(--warn)' : 'var(--accent)';
 
@@ -157,8 +157,8 @@ export function init(host) {
       lineCpu.setAttribute('points', points(history.cpu));
       lineMem.setAttribute('points', points(history.mem));
       const parts = [];
-      if (v.temperature_c) parts.push(tr('temperature %s°C', v.temperature_c));
-      if (v.process_cpu_percent) parts.push(tr('this process CPU %s%% (one core = 100)', v.process_cpu_percent));
+      if (v.temperature_c) parts.push(tr('srf-system-agent.resources.temperature_c_2', v.temperature_c));
+      if (v.process_cpu_percent) parts.push(tr('srf-system-agent.resources.this_process_cpu_one_core_2', v.process_cpu_percent));
       if (v.process_rss_mb) parts.push(`RSS ${v.process_rss_mb} MB`);
       if (v.load_avg) parts.push(`load ${v.load_avg}`);
       if (v.gpu_name) parts.push(v.gpu_name);
@@ -170,7 +170,7 @@ export function init(host) {
 
   setInterval(() => {  // 메시지가 끊기면 알린다
     if (last && performance.now() - last > 4000) {
-      state.textContent = tr('no connection');
+      state.textContent = tr('srf-system-agent.common.no_connection');
       state.style.color = 'var(--bad)';
     }
   }, 1000);
@@ -178,11 +178,11 @@ export function init(host) {
 
 // 웹 터미널 (system_agent 의 system/terminal/* · 토픽 system/terminal/out). [열기] 를 눌러야 로봇에 셸이 열린다
 function initTerminal(host) {
-  const body = host.addPanel(tr('Commands · Terminal'));
+  const body = host.addPanel(tr('srf-system-agent.resources.commands_terminal'));
   const buttons = element('div', 'res-cmds');
   const box = element('div', 'res-term');
   box.hidden = true;
-  const note = element('div', 'res-note', tr('A button types its command into the terminal. What you type (also a sudo password) goes only to this robot, but unencrypted: type it only on a network you trust. Right click: delete a button you made. Closes after 10 minutes without input.'));
+  const note = element('div', 'res-note', tr('srf-system-agent.common.a_button_types_its_command'));
   body.append(buttons, box, note);
   let term = null;
   let fit = null;
@@ -230,12 +230,12 @@ function initTerminal(host) {
       fit.fit();
       const reply = await host.rpc('system/terminal/open', { cols: term.cols, rows: term.rows }).catch((error) => ({ ok: false, error: error.message }));
       if (!reply.ok) {
-        term.write(`[${tr('cannot open: %s', reply.error)}]\r\n`);
+        term.write(`[${tr('srf-system-agent.resources.cannot_open', reply.error)}]\r\n`);
         return false;
       }
       app = reply.app;
       id = reply.id;
-      toggle.textContent = tr('Close terminal');
+      toggle.textContent = tr('srf-system-agent.common.close_terminal');
       term.focus();
       return true;
     })();
@@ -247,9 +247,9 @@ function initTerminal(host) {
     try { value = JSON.parse(message.data); } catch { return; }
     if (id === null || value.id !== id || (origin && origin !== app)) return;
     if (value.exit !== undefined) {
-      term.write(`\r\n[${tr('shell ended: exit %s%s', value.exit, value.reason ? ` · ${value.reason === 'idle' ? tr('no input') : value.reason}` : '')}]\r\n`);
+      term.write(`\r\n[${tr('srf-system-agent.resources.shell_ended_exit', value.exit, value.reason ? ` · ${value.reason === 'idle' ? tr('srf-system-agent.common.no_input') : value.reason}` : '')}]\r\n`);
       id = null;
-      toggle.textContent = tr('Open terminal');
+      toggle.textContent = tr('srf-system-agent.common.open_terminal');
     } else {
       term.write(value.data);
     }
@@ -267,20 +267,20 @@ function initTerminal(host) {
   };
 
   const saved = () => { try { return JSON.parse(localStorage.getItem(SAVED_KEY)) || []; } catch { return []; } };
-  const toggle = element('button', '', tr('Open terminal'));
+  const toggle = element('button', '', tr('srf-system-agent.common.open_terminal'));
   toggle.addEventListener('click', () => {
     if (id === null) { open(); return; }
     host.rpc('system/terminal/close', { id }, undefined, app).catch(() => ({ ok: false })).then((reply) => {  // {id, exit} 가 오면 정리된다
-      if (!reply.ok) { id = null; toggle.textContent = tr('Open terminal'); }  // 엔진이 다시 켜져 그 셸이 없다
+      if (!reply.ok) { id = null; toggle.textContent = tr('srf-system-agent.common.open_terminal'); }  // 엔진이 다시 켜져 그 셸이 없다
     });
   });
   const render = () => {
-    const add = element('button', '', tr('+ Button'));
-    add.title = `${tr('Save a command as a button (in this browser only).')} ${SAVE_WARNING}`;
+    const add = element('button', '', tr('srf-system-agent.common.button'));
+    add.title = `${tr('srf-system-agent.resources.save_a_command_as_a')} ${SAVE_WARNING}`;
     add.addEventListener('click', () => {
-      const cmd = window.prompt(`${tr('Command to type into the terminal')}\n${SAVE_WARNING}`);
+      const cmd = window.prompt(`${tr('srf-system-agent.common.command_to_type_into_the')}\n${SAVE_WARNING}`);
       if (!cmd) return;
-      const title = window.prompt(tr('Button name'), cmd.slice(0, 20));
+      const title = window.prompt(tr('srf-system-agent.common.button_name'), cmd.slice(0, 20));
       if (!title) return;
       localStorage.setItem(SAVED_KEY, JSON.stringify([...saved(), { title, cmd }]));
       render();
@@ -291,7 +291,7 @@ function initTerminal(host) {
       button.addEventListener('click', () => run(preset));
       button.addEventListener('contextmenu', (event) => {
         event.preventDefault();
-        if (!window.confirm(tr('Delete the button \'%s\'?', preset.title))) return;
+        if (!window.confirm(tr('srf-system-agent.resources.delete_the_button', preset.title))) return;
         localStorage.setItem(SAVED_KEY, JSON.stringify(saved().filter((_, i) => i !== index)));
         render();
       });

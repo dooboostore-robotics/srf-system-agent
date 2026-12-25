@@ -14,7 +14,7 @@ class ResourcesTuiPlugin final : public srf_viz::tui::Plugin {
  public:
   explicit ResourcesTuiPlugin(std::string menu_key = "p");
   ~ResourcesTuiPlugin() override;
-  [[nodiscard]] srf_viz::tui::PluginInfo info() const override { return {"resources", srf_viz::tr("Resources (CPU · RAM · GPU)")}; }
+  [[nodiscard]] srf_viz::tui::PluginInfo info() const override { return {"resources", srf_viz::tr("srf-system-agent.resources.resources_cpu_ram_gpu")}; }
   void install(srf_viz::tui::App& app) override;
 
  private:

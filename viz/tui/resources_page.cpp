@@ -6,11 +6,11 @@
 
 namespace srf_system_agent::viz {
 
-ResourcesPage::ResourcesPage(const ResourceMonitor& monitor) : Menu(srf_viz::tr("Resources (CPU · RAM · GPU)"), Place::Main), monitor_(monitor) {}
+ResourcesPage::ResourcesPage(const ResourceMonitor& monitor) : Menu(srf_viz::tr("srf-system-agent.resources.resources_cpu_ram_gpu"), Place::Main), monitor_(monitor) {}
 
 srf_viz::tui::Lines ResourcesPage::center_lines() {
   const auto sample = monitor_.sample();
-  if (!sample) return {{srf_viz::tr("Resources: none (no system_agent node on the robot, or nothing yet)"), srf_viz::core::Tone::Dim}};
+  if (!sample) return {{srf_viz::tr("srf-system-agent.resources.resources_none_no_system_agent"), srf_viz::core::Tone::Dim}};
   return ResourceReport(*sample, monitor_.stale(), monitor_.cpu_history(), monitor_.mem_history()).lines();
 }
 

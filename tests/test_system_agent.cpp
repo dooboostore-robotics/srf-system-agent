@@ -368,7 +368,7 @@ SRF_TEST(no_shell_with_security_off) {
     CHECK_EQ(command, context.services().has_service("system/terminal/in"));
     CHECK(wait_until([&] { return seen->diagnostics > 0; }));
     std::lock_guard<std::mutex> lock(seen->mutex);
-    CHECK_EQ(command, !has(seen->log, srf_system_agent::SHELL_NEEDS_CLIENTS));  // 까닭과 켜는 법을 알린다
+    CHECK_EQ(command, !has(seen->log, srf_engine::i18n::english(srf_system_agent::SHELL_NEEDS_CLIENTS)));  // 까닭과 켜는 법을 알린다
     return command;
   };
   srf_engine::Context alone;
@@ -441,5 +441,5 @@ for i in $(seq 100); do sleep 0.1; done
 
 SRF_TEST(saved_command_buttons_warn_about_passwords) {  // web 과 Qt 가 같은 문구
   for (const char* path : {"/viz/web/www/plugins/resources.js", "/viz/qt/terminal_panel.cpp"})
-    CHECK(has(read_file(std::string(SRF_SYSTEM_AGENT_SOURCE_DIR) + path), "Do not put in passwords or tokens: they are stored on this computer as they are"));
+    CHECK(has(read_file(std::string(SRF_SYSTEM_AGENT_SOURCE_DIR) + path), "srf-system-agent.common.do_not_put_in_passwords"));
 }
