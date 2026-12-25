@@ -122,7 +122,7 @@ The panels for this node live here in `viz/` (like srf-nav's), built only where 
 
 | Viewer | Target | Register |
 |---|---|---|
-| Qt | `srf_system_agent::viz_qt` | `srf_system_agent::viz::register_qt_plugins(registry, {"resources"})` (`srf_system_agent_qt_plugins.hpp`) — the panel and a "명령 · 터미널" (commands · terminal) dock |
+| Qt | `srf_system_agent::viz_qt` | `srf_system_agent::viz::register_qt_plugins(registry, {"resources"})` (`srf_system_agent_qt_plugins.hpp`) — the panel and a "Commands · Terminal" dock |
 | Web | `srf_system_agent::viz_web` | `srf_system_agent::viz::register_web_plugins(registry, {"resources"})` — the panel, the web terminal, the `system/*` RPCs and the `system/terminal/out` topic |
 | Terminal | `srf_system_agent::viz_tui` (`viz/tui/resources_plugin.hpp`) | `registry.add("resources", [] { return std::make_unique<srf_system_agent::viz::ResourcesTuiPlugin>(); })` |
 
@@ -133,7 +133,7 @@ In an app viewer's CMake (after srf-viz): `add_subdirectory(<libs>/srf-system-ag
 - **Linux and macOS.** Linux reads `/proc/stat`, `/proc/meminfo`, `/proc/self/*` and `/sys/class/thermal`; macOS uses the Mach / sysctl calls and has no `temperature_c`.
 - **NVIDIA GPUs only** (spawns `nvidia-smi` and parses it). Once an attempt gives nothing it does not try again (restart if you plug in a GPU later).
 - Raspberry Pi throttling status (`get_throttled`) is not read yet.
-- After the node dies the viewers keep the last values on screen; all three show "끊김" ("disconnected") after 4 s without data.
+- After the node dies the viewers keep the last values on screen; all three show "no connection" after 4 s without data.
 
 ## Source locations
 

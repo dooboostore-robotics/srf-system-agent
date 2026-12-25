@@ -67,7 +67,7 @@ inline constexpr const char* RESTART_ENGINE =
     R"sh(l=$(readlink /proc/$p/fd/1); case "$l" in /*) ;; *) l=/dev/null ;; esac; sleep 1; kill $p; )sh"
     R"sh(for i in $(seq 50); do readlink /proc/$p/exe >/dev/null || break; sleep 0.2; done; kill -9 $p 2>/dev/null; )sh"
     R"sh(cd "$d" && exec <$c && rm -f $c && exec xargs -0 env >"$l" 2>&1' bash $PPID </dev/null >/dev/null 2>&1; )sh"
-    R"sh(echo "엔진 pid $PPID: 1 초 뒤 끄고 같은 명령으로 다시 켭니다")sh";
+    R"sh(echo "Engine pid $PPID: stops in 1 s and starts again with the same command")sh";
 
 struct SavedCommand {
   std::string title;

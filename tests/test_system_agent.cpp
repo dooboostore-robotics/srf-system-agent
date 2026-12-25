@@ -428,7 +428,7 @@ for i in $(seq 100); do sleep 0.1; done
   const std::string once = "s3cret-env --token s3cret-arg\n";
   CHECK(wait_until([&] { return read_file(dir / "runs") == once + once; }));
   const std::string shown = read_file(dir / "shown");
-  CHECK(has(shown, "엔진 pid "));
+  CHECK(has(shown, "Engine pid "));
   CHECK(!has(shown, "s3cret"));
   CHECK_EQ(0, std::system(("kill $(cat " + (dir / "pid").string() + ")").c_str()));
   std::filesystem::remove_all(dir);
@@ -437,5 +437,5 @@ for i in $(seq 100); do sleep 0.1; done
 
 SRF_TEST(saved_command_buttons_warn_about_passwords) {  // web 과 Qt 가 같은 문구
   for (const char* path : {"/viz/web/www/plugins/resources.js", "/viz/qt/terminal_panel.cpp"})
-    CHECK(has(read_file(std::string(SRF_SYSTEM_AGENT_SOURCE_DIR) + path), "비밀번호 · 토큰을 넣지 마세요 — 이 컴퓨터에 그대로 저장됩니다"));
+    CHECK(has(read_file(std::string(SRF_SYSTEM_AGENT_SOURCE_DIR) + path), "Do not put in passwords or tokens: they are stored on this computer as they are"));
 }

@@ -6,6 +6,7 @@
 #include "core/resource_monitor.hpp"
 #include "core/resource_report.hpp"
 #include "tui/resources_page.hpp"
+#include "srf_viz/core/i18n.hpp"
 #include "srf_viz/tui/app.hpp"
 #include "srf_viz/tui/bars/state/text_state.hpp"
 #include "srf_viz/tui/menus/go_menu.hpp"
@@ -40,7 +41,7 @@ void ResourcesTuiPlugin::install(tui::App& app) {
         if (!s || s->cpu < 0) return {};
         return {ResourceReport::gauge("CPU", s->cpu), ResourceReport::gauge("RAM", s->mem_percent)};
       });
-  app.window().main_menu().add<tui::GoMenu>(menu_key_, "자원 (CPU · RAM · GPU)", app.window(), [&app] { return app.navigator().make("resources"); });
+  app.window().main_menu().add<tui::GoMenu>(menu_key_, srf_viz::tr("Resources (CPU · RAM · GPU)"), app.window(), [&app] { return app.navigator().make("resources"); });
 }
 
 }  // namespace srf_system_agent::viz

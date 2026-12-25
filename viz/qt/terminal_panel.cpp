@@ -20,6 +20,7 @@
 
 #include "srf_engine/msgs.hpp"
 #include "srf_engine/node.hpp"
+#include "srf_viz/core/i18n.hpp"
 #include "srf_viz/qt/background.hpp"
 #include "core/terminal_text.hpp"
 #include "srf_system_agent/nodes/system_agent_node.hpp"
@@ -116,12 +117,12 @@ TerminalPanel::TerminalPanel(srf_engine::Node& node, QWidget* parent) : QWidget(
     call("system/terminal/resize", request, [](const Json&) {}, app_);
   };
   layout->addWidget(screen_, 1);
-  auto* note = new QLabel("버튼은 터미널에 명령을 쳐 준다. 터미널에 친 글 (sudo 비밀번호도) 은 이 로봇에게만 가지만 암호화되지 않으니 믿는 망에서만 친다. 우클릭 = 만든 버튼 지우기. 10 분 입력이 없으면 닫힌다.", this);
+  auto* note = new QLabel(QObject::tr("A button types its command into the terminal. What you type (also a sudo password) goes only to this robot, but unencrypted: type it only on a network you trust. Right click: delete a button you made. Closes after 10 minutes without input."), this);
   note->setWordWrap(true);
   note->setStyleSheet("color: #8e9bb0;");
   layout->addWidget(note);
 
-  toggle_ = new QPushButton("터미널 열기", this);
+  toggle_ = new QPushButton(QObject::tr("Open terminal"), this);
   connect(toggle_, &QPushButton::clicked, this, [this] {
     if (id_ < 0) return open([] {});
     Json request = Json::object();
@@ -129,7 +130,7 @@ TerminalPanel::TerminalPanel(srf_engine::Node& node, QWidget* parent) : QWidget(
     call("system/terminal/close", request, [this](const Json& reply) {  // {id, exit} 가 오면 정리된다
       if (reply["ok"].as_bool()) return;
       id_ = -1;  // 엔진이 다시 켜져 그 셸이 없다
-      toggle_->setText("터미널 열기");
+      toggle_->setText(QObject::tr("Open terminal"));
     }, app_);
   });
   render_buttons();
@@ -160,7 +161,7 @@ void TerminalPanel::call(const std::string& service, const Json& request, std::f
           json = Json::parse(*reply).value_or(Json::object());
         } else {
           json["ok"] = false;
-          json["error"] = service + " 없음: " + error + " — " + SHELL_NEEDS_CLIENTS;
+          json["error"] = srf_viz::i18n::text("%s: not there: %s. %s", service.c_str(), error.c_str(), srf_viz::tr(SHELL_NEEDS_CLIENTS));
         }
         done(json);
       });
@@ -180,17 +181,17 @@ void TerminalPanel::open(std::function<void()> then) {
     auto after = std::move(after_open_);
     after_open_.clear();
     if (!reply["ok"].as_bool()) {
-      write(QString("[열기 실패: %1]\n").arg(q(reply["error"].as_string("실패"))));
+      write(QString("[%1]\n").arg(QObject::tr("cannot open: %1").arg(q(reply["error"].as_string("?")))));
       return;
     }
     try {
       app_ = srf_engine::net::parse_app(reply["app"].as_string());
     } catch (const std::invalid_argument& error) {  // 다른 App 이 준 글이다
-      write(QString("[열기 실패: %1]\n").arg(q(error.what())));
+      write(QString("[%1]\n").arg(QObject::tr("cannot open: %1").arg(q(srf_engine::i18n::local_message(error)))));
       return;
     }
     id_ = static_cast<int>(reply["id"].as_int(-1));
-    toggle_->setText("터미널 닫기");
+    toggle_->setText(QObject::tr("Close terminal"));
     screen_->setFocus();
     for (auto& next : after) next();
   });
@@ -244,11 +245,11 @@ void TerminalPanel::drain() {
     if (!value || !value->is_object() || id_ < 0 || (*value)["id"].as_int(-1) != id_) continue;
     if ((*value).contains("exit")) {
       const std::string reason = (*value)["reason"].as_string();
-      write(QString("\n[셸 끝: exit %1%2]\n")
+      write(("\n[" + QObject::tr("shell ended: exit %1%2") + "]\n")
                 .arg((*value)["exit"].as_int())
-                .arg(reason.empty() ? QString() : QString(" · %1").arg(reason == "idle" ? QString("입력 없음") : q(reason))));
+                .arg(reason.empty() ? QString() : QString(" · %1").arg(reason == "idle" ? QObject::tr("no input") : q(reason))));
       id_ = -1;
-      toggle_->setText("터미널 열기");
+      toggle_->setText(QObject::tr("Open terminal"));
     } else {
       write(q(terminal_text(pending_, (*value)["data"].as_string())));
     }
@@ -275,13 +276,13 @@ void TerminalPanel::write(const QString& text) {
 
 void TerminalPanel::render_buttons() {
   static const std::vector<Preset> kPresets = {
-      {"네트워크", "ip -br addr", "", false},
+      {QObject::tr("Network"), "ip -br addr", "", false},
       {"WiFi", "nmcli -f IN-USE,SSID,SIGNAL,RATE dev wifi 2>/dev/null || iwconfig", "", false},
-      {"디스크", "df -h", "", false},
+      {QObject::tr("Disk"), "df -h", "", false},
       {"uptime", "uptime", "", false},
-      {"엔진 다시 켜기", RESTART_ENGINE, "엔진을 끄고 같은 명령으로 다시 켭니다. 몇 초 동안 연결이 끊깁니다.", true},
-      {"재부팅", "sudo reboot", "로봇을 재부팅합니다 (터미널이 sudo 비밀번호를 물을 수 있습니다).", false},
-      {"전원 끄기", "sudo shutdown -h now", "로봇 전원을 끕니다 — 다시 켜려면 손으로 (터미널이 sudo 비밀번호를 물을 수 있습니다).", false},
+      {QObject::tr("Restart the engine"), RESTART_ENGINE, QObject::tr("Stops the engine and starts it again with the same command. The connection is gone for a few seconds."), true},
+      {QObject::tr("Reboot"), "sudo reboot", QObject::tr("Reboots the robot (the terminal may ask for the sudo password)."), false},
+      {QObject::tr("Power off"), "sudo shutdown -h now", QObject::tr("Turns the robot off. It has to be turned on by hand again (the terminal may ask for the sudo password)."), false},
   };
   while (QLayoutItem* item = buttons_->takeAt(0)) {
     if (item->widget() != toggle_) delete item->widget();
@@ -306,18 +307,18 @@ void TerminalPanel::render_buttons() {
     connect(button, &QPushButton::clicked, this, [this, preset] { run(preset); });
     button->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(button, &QPushButton::customContextMenuRequested, this, [this, preset, index] {
-      if (QMessageBox::question(this, "버튼 지우기", QString("버튼 '%1' 지우기?").arg(preset.title)) != QMessageBox::Yes) return;
+      if (QMessageBox::question(this, QObject::tr("Delete button"), QObject::tr("Delete the button '%1'?").arg(preset.title)) != QMessageBox::Yes) return;
       auto commands = parse_commands(QSettings("srf", "viz").value(kSavedKey).toString().toStdString());
       if (index < commands.size()) commands.erase(commands.begin() + static_cast<std::ptrdiff_t>(index));
       QSettings("srf", "viz").setValue(kSavedKey, q(dump_commands(commands)));
       QTimer::singleShot(0, this, [this] { render_buttons(); });  // 지금 눌린 버튼을 신호 안에서 지우지 않게
     });
   }
-  auto* add = make("+ 버튼", "명령을 버튼으로 저장 (이 PC 에만). 비밀번호 · 토큰을 넣지 마세요 — 이 컴퓨터에 그대로 저장됩니다");
+  auto* add = make(QObject::tr("+ Button"), QObject::tr("Save a command as a button (on this PC only).") + " " + QObject::tr("Do not put in passwords or tokens: they are stored on this computer as they are"));
   connect(add, &QPushButton::clicked, this, [this] {
-    const QString cmd = QInputDialog::getText(this, "+ 버튼", "터미널에 칠 명령\n비밀번호 · 토큰을 넣지 마세요 — 이 컴퓨터에 그대로 저장됩니다");
+    const QString cmd = QInputDialog::getText(this, QObject::tr("+ Button"), QObject::tr("Command to type into the terminal") + "\n" + QObject::tr("Do not put in passwords or tokens: they are stored on this computer as they are"));
     if (cmd.isEmpty()) return;
-    const QString title = QInputDialog::getText(this, "+ 버튼", "버튼 이름", QLineEdit::Normal, cmd.left(20));
+    const QString title = QInputDialog::getText(this, QObject::tr("+ Button"), QObject::tr("Button name"), QLineEdit::Normal, cmd.left(20));
     if (title.isEmpty()) return;
     auto commands = parse_commands(QSettings("srf", "viz").value(kSavedKey).toString().toStdString());
     commands.push_back({title.toStdString(), cmd.toStdString()});

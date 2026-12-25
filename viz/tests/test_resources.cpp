@@ -21,8 +21,8 @@ SRF_TEST(resources_screen_shows_gauges_history_and_state) {
   srf_viz::tui::TuiDriver drive(app, 120, 30);
 
   drive.press("p");  // 탭 글자 = 바로 그 탭
-  CHECK(drive.shows("메인 › 자원 (CPU · RAM · GPU)"));
-  CHECK(drive.shows("자원 없음"));
+  CHECK(drive.shows("Main › Resources (CPU · RAM · GPU)"));
+  CHECK(drive.shows("Resources: none"));
 
   msgs::DiagnosticStatus status;
   status.name = "Resources";
@@ -38,6 +38,6 @@ SRF_TEST(resources_screen_shows_gauges_history_and_state) {
   }
   CHECK(drive.shows("4000 / 8000 MB"));
   CHECK(drive.shows("95%"));
-  CHECK(drive.shows("·█  최고 95%"));    // 최근 기록: 95 % → 맨 위 칸
+  CHECK(drive.shows("·█  highest 95%"));    // 최근 기록: 95 % → 맨 위 칸
   CHECK(drive.shows("CPU 95% RAM 50%"));    // 상태바 칸
 }

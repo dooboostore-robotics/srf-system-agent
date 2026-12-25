@@ -3,6 +3,7 @@
 #include <memory>
 #include <string>
 
+#include "srf_viz/core/i18n.hpp"
 #include "srf_viz/tui/plugin.hpp"
 
 namespace srf_system_agent::viz {
@@ -13,7 +14,7 @@ class ResourcesTuiPlugin final : public srf_viz::tui::Plugin {
  public:
   explicit ResourcesTuiPlugin(std::string menu_key = "p");
   ~ResourcesTuiPlugin() override;
-  [[nodiscard]] srf_viz::tui::PluginInfo info() const override { return {"resources", "자원 (CPU · RAM · GPU)"}; }
+  [[nodiscard]] srf_viz::tui::PluginInfo info() const override { return {"resources", srf_viz::tr("Resources (CPU · RAM · GPU)")}; }
   void install(srf_viz::tui::App& app) override;
 
  private:

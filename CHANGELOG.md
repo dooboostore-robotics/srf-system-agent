@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The text of the viewer plugins is English in the source and shown in the language of the viewer (Korean: `lang/ko.json`; see "Texts in other languages" of srf-engine).
+
 ### Added
 
 - Every topic can be switched off and on while the node runs (`enable_diagnostics`, `enable_system_terminal_out`, …; see srf-engine).

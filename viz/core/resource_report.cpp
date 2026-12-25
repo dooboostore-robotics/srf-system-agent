@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <string>
+#include "srf_viz/core/i18n.hpp"
 
 namespace srf_system_agent::viz {
 
@@ -21,7 +22,7 @@ Tone tone(double percent) { return percent >= 90 ? Tone::Error : percent >= 70 ?
 // "CPU 최근  ▂▃▅▂▂  최고 61%"
 Line wave(const std::string& label, const std::vector<double>& values) {
   const double top = values.empty() ? 0.0 : *std::max_element(values.begin(), values.end());
-  return {.text = label, .figure = srf_viz::core::Wave{values, 100.0}, .value = "최고 " + number(top) + "%"};
+  return {.text = label, .figure = srf_viz::core::Wave{values, 100.0}, .value = srf_viz::i18n::text("highest %s%%", number(top).c_str())};
 }
 }  // namespace
 
@@ -37,11 +38,11 @@ Line ResourceReport::gauge(std::string label, double percent, std::string note) 
 srf_viz::core::Lines ResourceReport::lines() const {
   const ResourceSample& s = sample_;
   srf_viz::core::Lines lines;
-  lines.push_back({s.host + "  " + s.message + (stale_ ? "  끊김" : ""), stale_ ? Tone::Error : s.level >= 1 ? Tone::Warn : Tone::Good, true});
+  lines.push_back({s.host + "  " + s.message + (stale_ ? std::string("  ") + srf_viz::tr("no connection") : ""), stale_ ? Tone::Error : s.level >= 1 ? Tone::Warn : Tone::Good, true});
   lines.push_back({""});
   if (s.cpu >= 0) lines.push_back(gauge("CPU", s.cpu));
   if (!s.cores.empty()) {
-    lines.push_back({.text = "코어", .value = srf_viz::core::spark(s.cores, 0, 100.0) + "  " + std::to_string(s.cores.size()) + "개"});
+    lines.push_back({.text = srf_viz::tr("cores"), .value = srf_viz::core::spark(s.cores, 0, 100.0) + "  " + std::to_string(s.cores.size())});
   }
   if (s.mem_percent >= 0) lines.push_back(gauge("RAM", s.mem_percent, number(s.mem_used_mb) + " / " + number(s.mem_total_mb) + " MB"));
   if (s.swap_total_mb > 0) {
@@ -54,11 +55,11 @@ srf_viz::core::Lines ResourceReport::lines() const {
     }
   }
   lines.push_back({""});
-  lines.push_back(wave("CPU 최근", cpu_));
-  lines.push_back(wave("RAM 최근", mem_));
+  lines.push_back(wave(srf_viz::tr("CPU, recent"), cpu_));
+  lines.push_back(wave(srf_viz::tr("RAM, recent"), mem_));
   std::string detail;
-  if (s.temperature >= 0) detail += "온도 " + number(s.temperature, "%.1f") + "°C";
-  if (s.process_cpu >= 0) detail += " · 이 프로세스 CPU " + number(s.process_cpu, "%.1f") + "% (코어 1개=100)";
+  if (s.temperature >= 0) detail += srf_viz::i18n::text("temperature %.1f°C", s.temperature);
+  if (s.process_cpu >= 0) detail += " · " + srf_viz::i18n::text("this process CPU %.1f%% (one core = 100)", s.process_cpu);
   if (s.process_rss_mb >= 0) detail += " · RSS " + number(s.process_rss_mb) + " MB";
   if (!s.load_avg.empty()) detail += " · load " + s.load_avg;
   if (s.has_gpu) detail += " · " + s.gpu_name;

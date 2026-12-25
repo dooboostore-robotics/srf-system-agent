@@ -19,6 +19,7 @@
 #include "srf_engine/node.hpp"
 #include "srf_system_agent/resources.hpp"
 #include "terminal_panel.hpp"
+#include "srf_viz/core/i18n.hpp"
 #include "srf_viz/qt/viz_model.hpp"
 #include "srf_viz/qt/viz_window.hpp"
 
@@ -111,7 +112,7 @@ struct ResourcesPlugin::State {
 };
 
 ResourcesPlugin::ResourcesPlugin()
-    : VizPlugin({"resources", "Resources", "1.0", {"diagnostics"}}), state_(std::make_shared<State>()) {}
+    : VizPlugin({"resources", srf_viz::i18n::tr_later("Resources"), "1.0", {"diagnostics"}}), state_(std::make_shared<State>()) {}
 ResourcesPlugin::~ResourcesPlugin() { shutdown(); }
 
 void ResourcesPlugin::initialize(VizHost& host) {
@@ -132,7 +133,7 @@ void ResourcesPlugin::initialize(VizHost& host) {
         state->at = Clock::now();
       },
       srf_engine::QOS_DEFAULT);
-  dock_ = new QDockWidget("Resources", &host.window());
+  dock_ = new QDockWidget(srf_viz::i18n::tr_later("Resources"), &host.window());
   dock_->setObjectName("resourcesDock");
   dock_->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea | Qt::BottomDockWidgetArea);
   dock_->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable | QDockWidget::DockWidgetClosable);
@@ -142,7 +143,7 @@ void ResourcesPlugin::initialize(VizHost& host) {
   grid->setHorizontalSpacing(6);
   grid->setVerticalSpacing(5);
 
-  title_ = new QLabel("Resources: 대기", panel);
+  title_ = new QLabel(QObject::tr("Resources: waiting"), panel);
   grid->addWidget(title_, 0, 0, 1, 2);
   const char* names[] = {"CPU", "RAM", "Swap", "GPU", "VRAM"};
   QProgressBar** bars[] = {&cpu_, &mem_, &swap_, &gpu_, &vram_};
@@ -158,7 +159,7 @@ void ResourcesPlugin::initialize(VizHost& host) {
       cores_->setStyleSheet("color: #3fbf7f;");
       cores_->setWordWrap(true);  // 코어가 많아도 독 폭을 밀어내지 않는다
       cores_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-      grid->addWidget(new QLabel("코어", panel), row, 0);
+      grid->addWidget(new QLabel(QObject::tr("cores"), panel), row, 0);
       grid->addWidget(cores_, row, 1);
       ++row;
     }
@@ -169,7 +170,7 @@ void ResourcesPlugin::initialize(VizHost& host) {
   detail_->setStyleSheet("color: #8e9bb0;");
   graph_ = new HistoryGraph(panel);
   grid->addWidget(graph_, row++, 0, 1, 2);
-  auto* legend = new QLabel("CPU(초록) · RAM(노랑) 최근 2분", panel);
+  auto* legend = new QLabel(QObject::tr("CPU (green) · RAM (yellow), last 2 minutes"), panel);
   legend->setStyleSheet("color: #8e9bb0;");
   grid->addWidget(legend, row++, 0, 1, 2);
   grid->addWidget(detail_, row, 0, 1, 2);
@@ -179,7 +180,7 @@ void ResourcesPlugin::initialize(VizHost& host) {
   dock_->setWidget(panel);
   host.add_dock(dock_, Qt::RightDockWidgetArea);
 
-  terminal_dock_ = new QDockWidget("명령 · 터미널", &host.window());
+  terminal_dock_ = new QDockWidget(srf_viz::i18n::tr_later("Commands · Terminal"), &host.window());
   terminal_dock_->setObjectName("terminalDock");
   terminal_dock_->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea | Qt::BottomDockWidgetArea);
   terminal_dock_->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable | QDockWidget::DockWidgetClosable);
@@ -224,17 +225,17 @@ void ResourcesPlugin::refresh() {
     static_cast<HistoryGraph*>(graph_)->set(state_->cpu, state_->mem);
   }
   if (!sample) {
-    title_->setText("Resources: 없음 (로봇에 system_agent 노드가 없거나 아직 안 왔다)");
+    title_->setText(QObject::tr("Resources: none (no system_agent node on the robot, or nothing yet)"));
     return;
   }
   const auto s = *sample;
   const char* color = stale || s.level >= 2 ? "#ff6b6b" : s.level == 1 ? "#ffb36b" : "#54d18c";
   title_->setText(QString("%1 · <span style='color:%2'>%3</span>")
                       .arg(QString::fromStdString(s.host).toHtmlEscaped(), color,
-                           stale ? QString("끊김") : QString::fromStdString(s.message).toHtmlEscaped()));
+                           stale ? QObject::tr("no connection") : QString::fromStdString(s.message).toHtmlEscaped()));
   set_bar(labels_[0], cpu_, s.cpu, QString("%1%").arg(s.cpu, 0, 'f', 0));
   cores_->setVisible(!s.cores.empty());
-  cores_->setText(blocks(s.cores) + QString("  %1개").arg(s.cores.size()));
+  cores_->setText(blocks(s.cores) + QString("  %1").arg(s.cores.size()));
   set_bar(labels_[1], mem_, s.mem_percent, QString("%1 / %2 MB").arg(s.mem_used_mb, 0, 'f', 0).arg(s.mem_total_mb, 0, 'f', 0));
   set_bar(labels_[2], swap_, s.swap_total_mb > 0 ? 100.0 * s.swap_used_mb / s.swap_total_mb : -1,
           QString("%1 / %2 MB").arg(s.swap_used_mb, 0, 'f', 0).arg(s.swap_total_mb, 0, 'f', 0));
@@ -242,8 +243,8 @@ void ResourcesPlugin::refresh() {
   set_bar(labels_[4], vram_, s.has_gpu && s.gpu_mem_total_mb > 0 ? 100.0 * s.gpu_mem_used_mb / s.gpu_mem_total_mb : -1,
           QString("%1 / %2 MB").arg(s.gpu_mem_used_mb, 0, 'f', 0).arg(s.gpu_mem_total_mb, 0, 'f', 0));
   QStringList detail;
-  if (s.temperature >= 0) detail << QString("온도 %1°C").arg(s.temperature, 0, 'f', 1);
-  if (s.process_cpu >= 0) detail << QString("이 프로세스 CPU %1% (코어 1개=100)").arg(s.process_cpu, 0, 'f', 1);
+  if (s.temperature >= 0) detail << QObject::tr("temperature %1°C").arg(s.temperature, 0, 'f', 1);
+  if (s.process_cpu >= 0) detail << QObject::tr("this process CPU %1 (one core = 100)").arg(QString::number(s.process_cpu, 'f', 1) + "%");
   if (s.process_rss_mb >= 0) detail << QString("RSS %1 MB").arg(s.process_rss_mb, 0, 'f', 0);
   if (!s.load_avg.empty()) detail << QString("load %1").arg(QString::fromStdString(s.load_avg));
   if (s.has_gpu) detail << QString::fromStdString(s.gpu_name);

@@ -45,3 +45,5 @@ if(TARGET srf_viz::tui AND TARGET srf_system_agent_viz_core AND NOT TARGET srf_s
     add_test(NAME srf_system_agent_viz_tests COMMAND srf_system_agent_viz_tests)
   endif()
 endif()
+
+srf_engine_translations(srf_system_agent_viz_core srf_system_agent_viz_qt srf_system_agent_viz_web)  # ../lang/ko.json
