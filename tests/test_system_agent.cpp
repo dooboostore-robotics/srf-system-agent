@@ -296,8 +296,12 @@ SRF_TEST(system_command_log_has_no_command_text) {
   std::string log;
   srf_engine::Context context;
   auto subscription = context.topics().subscribe<srf_engine::msgs::Log>("rosout", [&](const srf_engine::msgs::Log& line) { log += line.msg + "\n"; }, srf_engine::QOS_KEEP_ALL);
+  std::vector<srf_engine::msgs::ServiceEvent> events;
+  auto calls = context.topics().subscribe<srf_engine::msgs::ServiceEvent>("system/command/_service_event", [&](const srf_engine::msgs::ServiceEvent& event) { events.push_back(event); }, srf_engine::QOS_KEEP_ALL);
   srf_system_agent::SystemAgentNode agent(context);
   context.services().call<String, String>("system/command", String{R"({"cmd":"echo s3cret-password >/dev/null; exit 7"})"});
+  CHECK_EQ(2u, events.size());  // 불렸다는 것은 알리지만 내용은 없다
+  for (const auto& event : events) CHECK(event.contents == srf_engine::msgs::ServiceEvent::WITHHELD && event.data.empty());
   CHECK(has(log, "명령 39 바이트"));
   CHECK(has(log, "exit 7"));
   CHECK(!has(log, "s3cret"));

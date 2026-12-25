@@ -379,10 +379,10 @@ SystemAgentNode::SystemAgentNode(srf_engine::Context& context, std::string topic
       output.resize(output.size() - utf8_incomplete_tail(output));
       truncated = true;
     }
-  });
+  }, srf_engine::ServiceIntrospection::Metadata);  // 명령 글과 출력에 비밀이 들 수 있다: 불렸다는 것만 알린다
   for (const char* method : {"open", "in", "resize", "close"}) {
     create_service<msgs::String, msgs::String>(std::string("system/terminal/") + method,
-                                               [this, method](const msgs::String& request) { return terminal_call(method, request); });
+                                               [this, method](const msgs::String& request) { return terminal_call(method, request); }, srf_engine::ServiceIntrospection::Metadata);
   }
   // 입력은 토픽으로도 받는다 (viz): 서비스는 로봇의 RPC 스레드 하나를 같이 써서 다른 느린 서비스 뒤에 줄을 서고 5 s 에 끊긴다. 토픽은 순서대로, 버리지 않게
   subscribe<msgs::String>("system/terminal/in", [this](const msgs::String& message) { (void)terminal_call("in", message); }, srf_engine::QOS_KEEP_ALL);
