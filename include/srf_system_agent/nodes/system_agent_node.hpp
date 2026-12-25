@@ -45,12 +45,12 @@ struct CommandResult {
 // /bin/sh -c command (이름에 TOKEN · KEY · PASSWORD · SECRET 이 든 환경 변수는 넘기지 않는다). timeout_s 를 넘으면 프로세스 그룹째 SIGKILL. sh 가 끝나면 뒤로 돌린 자식 (… &) 이 출력을 쥐고 있어도 기다리지 않는다.
 [[nodiscard]] CommandResult run_command(const std::string& command, double timeout_s, std::size_t max_bytes = 64 * 1024);
 
-// 토큰 없는 로봇이 셸을 열지 않는 까닭 · 켜는 법 (로그와 viz 의 열기 실패 문구)
-inline constexpr const char* SHELL_NEEDS_TOKEN = "토큰 없이 켠 로봇은 셸을 주지 않는다 (붙는 누구나 쓸 수 있어서) — 로봇 엔진을 토큰으로 켜고 (--token-file) viz 에 그 토큰을 준다";
+// 누구나 붙는 로봇이 셸을 열지 않는 까닭 · 켜는 법 (로그와 viz 의 열기 실패 문구)
+inline constexpr const char* SHELL_NEEDS_CLIENTS = "보안을 끈 로봇은 셸을 주지 않는다 — 로봇의 app.yaml 에 network.security: true 와 key_file · clients (붙어도 되는 App 의 이름과 공개키) 를 적는다";
 
 // 이 장비(그리고 이 프로세스)의 CPU · RAM · swap · 온도 · load · (NVIDIA 가 있으면) GPU 를 주기적으로 diagnostics 로 낸다.
 // Linux 는 /proc · /sys, macOS 는 mach · sysctl 로 읽는다 (macOS 온도는 비공개 API 라 비어 나온다). 장비 하나에 상태 하나("Resources"). 센서·로봇 상태가 같은 diagnostics 토픽에 내는 것과 같은 방식이라 viz 는 그대로 보여 준다.
-// 이 장비에 명령을 내리는 서비스도 둔다 (인증은 이 App 의 토큰뿐 — 토큰을 알면, 다른 App 을 거쳐서도 셸을 쓸 수 있다. 그래서 네트워크를 쓰는 App 에 토큰이 없으면 만들지 않는다):
+// 이 장비에 명령을 내리는 서비스도 둔다 (network.clients 에 적은 App 은 모두, 다른 App 을 거쳐서도 셸을 쓸 수 있다. 그래서 네트워크를 쓰는 App 의 보안 (network.security) 이 꺼져 있으면 만들지 않는다):
 //   system/command {cmd, timeout_s=30} → {ok, exit_code, output(앞 64 KB), ms, timed_out?, truncated?}
 //   system/terminal/open {cols, rows} → {ok, id, app}  PTY 셸 ($SHELL -l, 작업 폴더 $HOME). app = 이 App 의 꼬리표 "이름#id"
 //   system/terminal/in {id, data} · resize {id, cols, rows} · close {id}. 입력은 토픽 system/terminal/in ({id, data}, 응답 없음) 으로도 — viz 는 이쪽, app 에게만 (publish 의 to)

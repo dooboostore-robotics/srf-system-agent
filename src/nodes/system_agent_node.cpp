@@ -95,8 +95,8 @@ std::vector<char*> pointers(std::vector<std::string>& env) {
   return out;
 }
 
-// 셸을 내줘도 되나: 네트워크를 쓰면 이 App 의 토큰이 있어야 한다 (그러면 엔진이 그 토큰으로 확인된 호출만 넘긴다, 누구를 거쳐 와도). 127.0.0.1 만 열어도 같다 —
-// 이 PC 의 viz · router 가 밖에서 온 명령을 중계한다. 토큰 유무는 엔진이 내는 자기 소개 서비스에서 읽고, 못 읽으면 주지 않는다
+// 셸을 내줘도 되나: 네트워크를 쓰면 보안 (network.security) 이 켜져 있어야 한다 (그러면 엔진이 network.clients 의 App 들의 호출만 넘긴다, 누구를 거쳐 와도). 127.0.0.1 만 열어도 같다 —
+// 이 PC 의 viz · router 가 밖에서 온 명령을 중계한다. 켜져 있는지는 엔진이 내는 자기 소개 서비스에서 읽고, 못 읽으면 주지 않는다
 bool shell_allowed(Context& context) {
   if (context.peer_network() == nullptr) return true;  // 네트워크가 없다: 이 프로세스 안에서만 부른다
   char id[17];
@@ -351,7 +351,7 @@ SystemAgentNode::SystemAgentNode(srf_engine::Context& context, std::string topic
   timer_ = create_timer(period > 0.0 ? period : 1.0, [this] { sample(); });
   switch_topic("system/terminal/out", {.warning = "터미널 화면에 아무것도 나오지 않는다"});
   if (!shell_allowed(context)) {
-    logger().warn("system/command · system/terminal 을 열지 않는다: %s", SHELL_NEEDS_TOKEN);
+    logger().warn("system/command · system/terminal 을 열지 않는다: %s", SHELL_NEEDS_CLIENTS);
     return;
   }
   create_service<msgs::String, msgs::String>("system/command", [this](const msgs::String& request) {

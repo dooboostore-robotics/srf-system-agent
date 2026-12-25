@@ -160,7 +160,7 @@ void TerminalPanel::call(const std::string& service, const Json& request, std::f
           json = Json::parse(*reply).value_or(Json::object());
         } else {
           json["ok"] = false;
-          json["error"] = service + " 없음: " + error + " — " + SHELL_NEEDS_TOKEN;
+          json["error"] = service + " 없음: " + error + " — " + SHELL_NEEDS_CLIENTS;
         }
         done(json);
       });

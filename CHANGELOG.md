@@ -10,10 +10,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Every topic can be switched off and on while the node runs (`enable_diagnostics`, `enable_system_terminal_out`, …; see srf-engine).
+- Qt viewer: a "명령 · 터미널" (commands · terminal) dock with saved command buttons, like the web viewer.
 
 ### Security
 
-- An App on a network without a token of its own (also when it listens only on `127.0.0.1`) offers no shell: `system/command` and `system/terminal/*` are not created. The log and the viewers say why and how to turn it on.
+- An App on a network with `network.security: false` (also when it listens only on `127.0.0.1`) offers no shell: `system/command` and `system/terminal/*` are not created. The log and the viewers say why and how to turn it on.
 - Terminal input and output go only between the robot and the App that opened the terminal. The `system/terminal/open` reply has a new field `app`; publish `system/terminal/in` to that App.
 - `system/command` logs the length and exit code of a command, not its text.
 - Shells do not inherit environment variables whose name contains `TOKEN`, `KEY`, `PASSWORD` or `SECRET`.
@@ -23,3 +24,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - Qt terminal panel: with several robots, terminal and command calls go to the robot on screen instead of the nearest one.
+- "Restart engine" no longer waits for an engine that has already ended but was not collected by its parent (a zombie).

@@ -30,7 +30,7 @@ void ResourcesWebPlugin::configure(srf_viz::web::VizWebHost& host) {
       } catch (const std::exception& error) {
         srf_engine::Json result = srf_engine::Json::object();
         result["ok"] = false;
-        result["error"] = std::string(service) + " 없음: " + error.what() + " — " + SHELL_NEEDS_TOKEN;
+        result["error"] = std::string(service) + " 없음: " + error.what() + " — " + SHELL_NEEDS_CLIENTS;
         return result;
       }
     });

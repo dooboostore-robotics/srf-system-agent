@@ -250,12 +250,20 @@ struct Heard {
   }
 };
 
-srf_engine::Context::Options network_app(const std::string& name, const std::string& token, bool listen, std::uint16_t server = 0) {
+const std::string kKey = srf_engine::net::new_secret_key();  // 시험의 App 들이 같이 쓴다
+
+srf_engine::Context::Options network_app(const std::string& name, bool keyed, bool listen, std::uint16_t server = 0) {
   srf_engine::Context::Options options;
   options.name = name;
   options.network.announce = false;
-  if (listen) options.network.host = "127.0.0.1", options.network.token = token;  // 붙기만 하는 App 은 상대의 토큰만 안다
-  if (server != 0) options.network.add_server("127.0.0.1", server, token);
+  options.network.security = keyed;
+  if (keyed) options.network.secret_key = kKey;
+  if (listen) options.network.host = "127.0.0.1";
+  if (keyed) {
+    options.network.add_client("/.*/", srf_engine::net::public_key_of(kKey));
+    for (const char* other : {"viewer", "spy"}) if (name != other) options.network.add_app(other, srf_engine::net::public_key_of(kKey));
+  }
+  if (server != 0) options.network.add_server("127.0.0.1", server, keyed ? srf_engine::net::public_key_of(kKey) : "");
   return options;
 }
 
@@ -298,12 +306,12 @@ SRF_TEST(system_command_log_has_no_command_text) {
 // 터미널 입출력은 로봇과 터미널을 연 App 사이에만 간다: 같은 로봇에 붙어 두 토픽을 구독한 App 도 못 본다
 SRF_TEST(terminal_topics_reach_only_the_robot_and_the_opener) {
   Heard out, spy_in, spy_out, marker;
-  auto robot_options = network_app("robot", std::string(40, 't'), true);
+  auto robot_options = network_app("robot", true, true);
   robot_options.network.relay = true;  // viewer 와 spy 를 잇는다
   srf_engine::Context robot(robot_options);
   srf_system_agent::SystemAgentNode agent(robot);
-  srf_engine::Context viewer(network_app("viewer", std::string(40, 't'), false, robot.peer_network()->port()));
-  srf_engine::Context spy(network_app("spy", std::string(40, 't'), false, robot.peer_network()->port()));
+  srf_engine::Context viewer(network_app("viewer", true, false, robot.peer_network()->port()));
+  srf_engine::Context spy(network_app("spy", true, false, robot.peer_network()->port()));
   out.listen(viewer, "system/terminal/out");
   spy_in.listen(spy, "system/terminal/in");
   spy_out.listen(spy, "system/terminal/out");
@@ -320,7 +328,7 @@ SRF_TEST(terminal_topics_reach_only_the_robot_and_the_opener) {
   const auto opened = Json::parse(reply);
   CHECK((*opened)["ok"].as_bool());
   const auto app = srf_engine::net::parse_app((*opened)["app"].as_string());
-  CHECK_EQ(robot.id(), app.id);
+  CHECK(app.matches(robot.id()));
   const std::string id = std::to_string((*opened)["id"].as_int());
   viewer.topics().publish<String>("system/terminal/in", String{R"({"id":)" + id + R"(,"data":"echo s3cret-$((40+2))\n"})"}, srf_engine::QOS_KEEP_ALL, app);
   CHECK(wait_until([&] { return has(out.get(), "s3cret-42"); }));
@@ -334,8 +342,8 @@ SRF_TEST(terminal_topics_reach_only_the_robot_and_the_opener) {
   CHECK_EQ(std::string(), spy_out.get());
 }
 
-// 다른 App 이 붙을 수 있는데 (listen · 나가는 연결) 토큰이 없으면 셸을 내지 않는다. 자원 표시는 그대로
-SRF_TEST(no_shell_without_a_token) {
+// 다른 App 이 붙을 수 있는데 (listen · 나가는 연결) 보안을 껐으면 셸을 내지 않는다. 자원 표시는 그대로
+SRF_TEST(no_shell_with_security_off) {
   const auto offers_shell = [](srf_engine::Context& context) {
     struct Seen {
       std::atomic<int> diagnostics{0};
@@ -356,35 +364,43 @@ SRF_TEST(no_shell_without_a_token) {
     CHECK_EQ(command, context.services().has_service("system/terminal/in"));
     CHECK(wait_until([&] { return seen->diagnostics > 0; }));
     std::lock_guard<std::mutex> lock(seen->mutex);
-    CHECK_EQ(command, !has(seen->log, srf_system_agent::SHELL_NEEDS_TOKEN));  // 까닭과 켜는 법을 알린다
+    CHECK_EQ(command, !has(seen->log, srf_system_agent::SHELL_NEEDS_CLIENTS));  // 까닭과 켜는 법을 알린다
     return command;
   };
   srf_engine::Context alone;
   CHECK(offers_shell(alone));  // 네트워크가 없다: 밖에서 못 부른다
-  srf_engine::Context open_listen(network_app("a", "", true));
+  srf_engine::Context open_listen(network_app("a", false, true));
   CHECK(!offers_shell(open_listen));  // 127.0.0.1 만 열어도 — 이 PC 의 viz 가 밖의 명령을 중계한다
-  srf_engine::Context open_dial(network_app("b", "", false, open_listen.peer_network()->port()));
+  srf_engine::Context::Options unsaid;
+  unsaid.network.host = "127.0.0.1", unsaid.network.announce = false;
+  srf_engine::Context by_default(unsaid);
+  CHECK(!offers_shell(by_default));  // 말이 없으면 끔이다
+  srf_engine::Context open_dial(network_app("b", false, false, open_listen.peer_network()->port()));
   CHECK(!offers_shell(open_dial));  // 나가는 연결로도 명령이 들어온다
-  auto half = network_app("d", std::string(40, 't'), true);
-  half.network.add_server("127.0.0.1", open_listen.peer_network()->port());
-  srf_engine::Context half_open(half);
-  CHECK(offers_shell(half_open));  // 토큰 없는 서버에 붙어 있어도, 엔진이 내 토큰으로 확인된 호출만 처리한다
-  srf_engine::Context behind(half);
+  auto middle = network_app("m", true, true);
+  middle.network.relay = true;
+  srf_engine::Context hub(middle);
+  auto robot = network_app("d", true, true, hub.peer_network()->port());
+  robot.network.clients = {{{"c"}, {srf_engine::net::public_key_of(kKey)}}};
+  srf_engine::Context behind(robot);
   srf_system_agent::SystemAgentNode agent(behind);
-  srf_engine::Node stranger(open_listen, "stranger");
+  auto unlisted = network_app("e", true, false, hub.peer_network()->port());
+  unlisted.network.add_app("d", srf_engine::net::public_key_of(kKey));
+  srf_engine::Context outside(unlisted);
+  srf_engine::Node stranger(outside, "stranger");
   bool refused = false;
-  for (int i = 0; i < 100 && !refused; ++i) {  // 그 서버를 거쳐 들어온, 토큰을 모르는 호출은 거절된다
+  for (int i = 0; i < 100 && !refused; ++i) {  // 가운데 App 을 거쳐 들어온, 목록에 없는 App 의 호출은 거절된다
     try {
       (void)stranger.call_service<srf_engine::msgs::String, srf_engine::msgs::String>("system/command", srf_engine::msgs::String{"{\"cmd\":\"true\"}"});
       break;
     } catch (const std::exception& error) {
-      refused = has(error.what(), "토큰이 있는 App");
+      refused = has(error.what(), "이 App 을 받지 않는다");
     }
     std::this_thread::sleep_for(std::chrono::milliseconds(20));
   }
   CHECK(refused);
-  srf_engine::Context with_token(network_app("c", std::string(40, 't'), true));
-  CHECK(offers_shell(with_token));
+  srf_engine::Context listed(network_app("c", true, true));
+  CHECK(offers_shell(listed));
 }
 
 #ifdef __linux__
