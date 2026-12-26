@@ -22,6 +22,7 @@
 #include "srf_viz/core/i18n.hpp"
 #include "srf_viz/qt/viz_model.hpp"
 #include "srf_viz/qt/viz_window.hpp"
+#include "srf_viz/qt/translator.hpp"
 
 namespace srf_system_agent::viz {
 
@@ -143,7 +144,7 @@ void ResourcesPlugin::initialize(VizHost& host) {
   grid->setHorizontalSpacing(6);
   grid->setVerticalSpacing(5);
 
-  title_ = new QLabel(QObject::tr("srf-system-agent.resources.resources_waiting"), panel);
+  title_ = srf_viz::qt::say(new QLabel(panel), "srf-system-agent.resources.resources_waiting");
   grid->addWidget(title_, 0, 0, 1, 2);
   const char* names[] = {"CPU", "RAM", "Swap", "GPU", "VRAM"};
   QProgressBar** bars[] = {&cpu_, &mem_, &swap_, &gpu_, &vram_};
@@ -159,7 +160,7 @@ void ResourcesPlugin::initialize(VizHost& host) {
       cores_->setStyleSheet("color: #3fbf7f;");
       cores_->setWordWrap(true);  // 코어가 많아도 독 폭을 밀어내지 않는다
       cores_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-      grid->addWidget(new QLabel(QObject::tr("srf-system-agent.common.cores"), panel), row, 0);
+      grid->addWidget(srf_viz::qt::say(new QLabel(panel), "srf-system-agent.common.cores"), row, 0);
       grid->addWidget(cores_, row, 1);
       ++row;
     }
@@ -170,7 +171,7 @@ void ResourcesPlugin::initialize(VizHost& host) {
   detail_->setStyleSheet("color: #8e9bb0;");
   graph_ = new HistoryGraph(panel);
   grid->addWidget(graph_, row++, 0, 1, 2);
-  auto* legend = new QLabel(QObject::tr("srf-system-agent.resources.cpu_green_ram_yellow_last"), panel);
+  auto* legend = srf_viz::qt::say(new QLabel(panel), "srf-system-agent.resources.cpu_green_ram_yellow_last");
   legend->setStyleSheet("color: #8e9bb0;");
   grid->addWidget(legend, row++, 0, 1, 2);
   grid->addWidget(detail_, row, 0, 1, 2);
@@ -225,7 +226,7 @@ void ResourcesPlugin::refresh() {
     static_cast<HistoryGraph*>(graph_)->set(state_->cpu, state_->mem);
   }
   if (!sample) {
-    title_->setText(QObject::tr("srf-system-agent.resources.resources_none_no_system_agent"));
+    srf_viz::qt::say(title_, "srf-system-agent.resources.resources_none_no_system_agent");
     return;
   }
   const auto s = *sample;

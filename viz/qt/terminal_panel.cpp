@@ -22,6 +22,7 @@
 #include "srf_engine/node.hpp"
 #include "srf_viz/core/i18n.hpp"
 #include "srf_viz/qt/background.hpp"
+#include "srf_viz/qt/translator.hpp"
 #include "core/terminal_text.hpp"
 #include "srf_system_agent/nodes/system_agent_node.hpp"
 
@@ -117,12 +118,12 @@ TerminalPanel::TerminalPanel(srf_engine::Node& node, QWidget* parent) : QWidget(
     call("system/terminal/resize", request, [](const Json&) {}, app_);
   };
   layout->addWidget(screen_, 1);
-  auto* note = new QLabel(QObject::tr("srf-system-agent.common.a_button_types_its_command"), this);
+  auto* note = srf_viz::qt::say(new QLabel(this), "srf-system-agent.common.a_button_types_its_command");
   note->setWordWrap(true);
   note->setStyleSheet("color: #8e9bb0;");
   layout->addWidget(note);
 
-  toggle_ = new QPushButton(QObject::tr("srf-system-agent.common.open_terminal"), this);
+  toggle_ = srf_viz::qt::say(new QPushButton(this), "srf-system-agent.common.open_terminal");
   connect(toggle_, &QPushButton::clicked, this, [this] {
     if (id_ < 0) return open([] {});
     Json request = Json::object();
@@ -130,10 +131,10 @@ TerminalPanel::TerminalPanel(srf_engine::Node& node, QWidget* parent) : QWidget(
     call("system/terminal/close", request, [this](const Json& reply) {  // {id, exit} 가 오면 정리된다
       if (reply["ok"].as_bool()) return;
       id_ = -1;  // 엔진이 다시 켜져 그 셸이 없다
-      toggle_->setText(QObject::tr("srf-system-agent.common.open_terminal"));
+      srf_viz::qt::say(toggle_, "srf-system-agent.common.open_terminal");
     }, app_);
   });
-  render_buttons();
+  srf_viz::qt::on_language(this, [this] { render_buttons(); });
 
   // 깊게 (web 게이트웨이와 같다): 선이 잠깐 막혀도 출력 조각을 버리지 않게
   node_.subscribe<srf_engine::msgs::String>(
@@ -191,7 +192,7 @@ void TerminalPanel::open(std::function<void()> then) {
       return;
     }
     id_ = static_cast<int>(reply["id"].as_int(-1));
-    toggle_->setText(QObject::tr("srf-system-agent.common.close_terminal"));
+    srf_viz::qt::say(toggle_, "srf-system-agent.common.close_terminal");
     screen_->setFocus();
     for (auto& next : after) next();
   });
@@ -249,7 +250,7 @@ void TerminalPanel::drain() {
                 .arg((*value)["exit"].as_int())
                 .arg(reason.empty() ? QString() : QString(" · %1").arg(reason == "idle" ? QObject::tr("srf-system-agent.common.no_input") : q(reason))));
       id_ = -1;
-      toggle_->setText(QObject::tr("srf-system-agent.common.open_terminal"));
+      srf_viz::qt::say(toggle_, "srf-system-agent.common.open_terminal");
     } else {
       write(q(terminal_text(pending_, (*value)["data"].as_string())));
     }
@@ -275,7 +276,7 @@ void TerminalPanel::write(const QString& text) {
 }
 
 void TerminalPanel::render_buttons() {
-  static const std::vector<Preset> kPresets = {
+  const std::vector<Preset> kPresets = {
       {QObject::tr("srf-system-agent.common.network"), "ip -br addr", "", false},
       {"WiFi", "nmcli -f IN-USE,SSID,SIGNAL,RATE dev wifi 2>/dev/null || iwconfig", "", false},
       {QObject::tr("srf-system-agent.common.disk"), "df -h", "", false},

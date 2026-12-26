@@ -6,7 +6,7 @@
 
 namespace srf_system_agent::viz {
 
-ResourcesPage::ResourcesPage(const ResourceMonitor& monitor) : Menu(srf_viz::tr("srf-system-agent.resources.resources_cpu_ram_gpu"), Place::Main), monitor_(monitor) {}
+ResourcesPage::ResourcesPage(const ResourceMonitor& monitor) : Menu(srf_viz::i18n::tr_later("srf-system-agent.resources.resources_cpu_ram_gpu"), Place::Main), monitor_(monitor) {}
 
 srf_viz::tui::Lines ResourcesPage::center_lines() {
   const auto sample = monitor_.sample();
