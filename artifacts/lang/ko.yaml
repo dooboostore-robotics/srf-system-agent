@@ -1,4 +1,4 @@
-extends: default.yaml
+extends: ./default.yaml
 translation:
   "srf-system-agent.common.a_button_types_its_command": "버튼은 터미널에 명령을 쳐 준다. 터미널에 친 글(sudo 비밀번호도)은 이 로봇에만 가지만 암호화되지 않는다. 믿는 네트워크에서만 치세요. 오른쪽 클릭: 만든 버튼 지우기. 10분 동안 입력이 없으면 닫힌다."
   "srf-system-agent.common.button": "+ 버튼"
