@@ -311,7 +311,7 @@ SRF_TEST(system_command_log_has_no_command_text) {
 SRF_TEST(terminal_topics_reach_only_the_robot_and_the_opener) {
   Heard out, spy_in, spy_out, marker;
   auto robot_options = network_app("robot", true, true);
-  robot_options.network.relay = true;  // viewer 와 spy 를 잇는다
+  robot_options.network.relay.enabled = true;  // viewer 와 spy 를 잇는다
   srf_engine::Context robot(robot_options);
   srf_system_agent::SystemAgentNode agent(robot);
   srf_engine::Context viewer(network_app("viewer", true, false, robot.peer_network()->port()));
@@ -382,7 +382,7 @@ SRF_TEST(no_shell_with_security_off) {
   srf_engine::Context open_dial(network_app("b", false, false, open_listen.peer_network()->port()));
   CHECK(!offers_shell(open_dial));  // 나가는 연결로도 명령이 들어온다
   auto middle = network_app("m", true, true);
-  middle.network.relay = true;
+  middle.network.relay.enabled = true;
   srf_engine::Context hub(middle);
   auto robot = network_app("d", true, true, hub.peer_network()->port());
   robot.network.clients = {{{"c"}, {srf_engine::net::public_key_of(kKey)}}};
