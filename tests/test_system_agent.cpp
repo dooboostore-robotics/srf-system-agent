@@ -410,7 +410,7 @@ SRF_TEST(no_shell_with_security_off) {
 #ifdef __linux__
 // 다시 켜기: 가짜 엔진 (비밀이 환경과 명령줄에) 을 끄고 같은 환경 · 명령줄로 다시 켠다. 화면에 찍히는 글에는 비밀이 없다
 SRF_TEST(restart_engine_keeps_the_token_and_does_not_show_it) {
-  const std::string js = read_file(SRF_SYSTEM_AGENT_SOURCE_DIR "/viz/web/index.ts");
+  const std::string js = read_file(SRF_SYSTEM_AGENT_SOURCE_DIR "/viz/web/front/index.ts");
   std::string web;  // web 의 RESTART_ENGINE: 문자열 조각들을 이어 푼다
   const auto begin = js.find("const RESTART_ENGINE = ");
   bool quoted = false;
@@ -440,6 +440,6 @@ for i in $(seq 100); do sleep 0.1; done
 #endif
 
 SRF_TEST(saved_command_buttons_warn_about_passwords) {  // web 과 Qt 가 같은 문구
-  for (const char* path : {"/viz/web/index.ts", "/viz/qt/terminal_panel.cpp"})
+  for (const char* path : {"/viz/web/front/index.ts", "/viz/qt/terminal_panel.cpp"})
     CHECK(has(read_file(std::string(SRF_SYSTEM_AGENT_SOURCE_DIR) + path), "srf-system-agent.common.do_not_put_in_passwords"));
 }

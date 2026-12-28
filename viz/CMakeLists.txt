@@ -37,7 +37,7 @@ if(TARGET srf_viz::web AND TARGET srf_system_agent::srf_system_agent AND NOT TAR
   target_link_libraries(srf_system_agent_viz_web PUBLIC srf_viz::web srf_system_agent::srf_system_agent)
   target_compile_definitions(srf_system_agent_viz_web PRIVATE SRF_SYSTEM_AGENT_VIZ_WEB_WWW="${CMAKE_CURRENT_SOURCE_DIR}/../artifacts/viz/web")
   target_compile_options(srf_system_agent_viz_web PRIVATE -Wall -Wextra -Wpedantic)
-  srf_viz_web_library(srf_system_agent_viz_web)  # web/*.ts → ../artifacts/viz/web/srf_system_agent.js
+  srf_viz_web_library(srf_system_agent_viz_web)  # web/front/*.ts → ../artifacts/viz/web/srf_system_agent.js
   if(SRF_SYSTEM_AGENT_BUILD_TESTS AND NODE_EXECUTABLE)  # 진짜 Chrome 으로: 없으면 건너뛴다
     get_target_property(_srf_system_agent_viz_dir srf_viz_core SOURCE_DIR)
     add_executable(srf_system_agent_viz_web_viewer tests/web_viewer.cpp)

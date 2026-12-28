@@ -1,4 +1,4 @@
-// made from viz/web by build.mjs · src ff332945d8ee7dfd4254d5a77c3c4a4754085be11ddbde7df64b43fa50d541ae · js 34dcdcf143598301b60be4543dc5f31dbb998c5a4542f27946504c7ed276c26a
+// made from viz/web/front by build.mjs · src c753f2451d3c3527fffa436dc061dd1b4060628759a265a745761d3b59bc7d03 · js 34dcdcf143598301b60be4543dc5f31dbb998c5a4542f27946504c7ed276c26a
 var O=Object.defineProperty;var q=Object.getOwnPropertyDescriptor;var p=(a,m,s,u)=>{for(var d=u>1?void 0:u?q(m,s):m,e=a.length-1,r;e>=0;e--)(r=a[e])&&(d=(u?r(m,s,d):r(d))||d);return u&&d&&O(m,s,d),d};import{t as b,tr as v}from"/i18n.js";import{elementDefine as F,eventClickDelegateLight as M,eventContextmenuDelegateLight as G,onConnectedAfter as j,onConnectedBody as J,query as W}from"/swc.js";import{say as L,t as $}from"/i18n.js";import{element as A}from"/plugins/util.js";var H=a=>{let m="srf-commands-terminal";if(a.customElements.get(m))return m;let s=class extends a.HTMLElement{constructor(){super();this.presets=[];this.saved=[];this.warning="";this.box=A("div","res-term");this.on=!1;this.elsewhere="";this.box.hidden=!0}render(){return`
         <style>
           srf-commands-terminal { display:contents; }
