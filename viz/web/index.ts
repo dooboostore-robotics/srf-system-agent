@@ -167,13 +167,13 @@ function resources(host: ResourcesHost) {
       }
       lineCpu.setAttribute('points', points(history.cpu));
       lineMem.setAttribute('points', points(history.mem));
-      const parts = [];
+      const parts: SrfViz.Said[] = [];
       if (v.temperature_c) parts.push(t('srf-system-agent.resources.temperature_c_2', v.temperature_c));
       if (v.process_cpu_percent) parts.push(t('srf-system-agent.resources.this_process_cpu_one_core_2', v.process_cpu_percent));
       if (v.process_rss_mb) parts.push(`RSS ${v.process_rss_mb} MB`);
       if (v.load_avg) parts.push(`load ${v.load_avg}`);
       if (v.gpu_name) parts.push(v.gpu_name);
-      detail.textContent = parts.join(' · ');
+      say(detail, t((tr) => parts.map((part) => tr(part)).join(' · ')));
     }
   });
 
@@ -195,7 +195,7 @@ interface Terminal {
   loadAddon(addon: unknown): void;
   onData(callback: (data: string) => void): void;
   onResize(callback: (size: { cols: number; rows: number }) => void): void;
-  write(data: SrfViz.Said): void;
+  write(data: string): void;
   focus(): void;
 }
 
@@ -254,7 +254,7 @@ function initTerminal(host: ResourcesHost) {
       fit.fit();
       const reply = await host.rpc('system/terminal/open', { cols: term.cols, rows: term.rows }).catch((error): { ok: false; error: string } => ({ ok: false, error: error.message }));
       if (!reply.ok) {
-        term.write(t((tr) => `[${tr('srf-system-agent.resources.cannot_open', reply.error)}]\r\n`));
+        term.write(`[${tr('srf-system-agent.resources.cannot_open', reply.error)}]\r\n`);
         return false;
       }
       app = reply.app;
@@ -271,7 +271,7 @@ function initTerminal(host: ResourcesHost) {
     try { value = JSON.parse(message.data); } catch { return; }
     if (id === null || value.id !== id || (origin && origin !== app)) return;
     if (value.exit !== undefined) {
-      term.write(t((tr) => `\r\n[${tr('srf-system-agent.resources.shell_ended_exit', value.exit, value.reason ? ` · ${value.reason === 'idle' ? tr('srf-system-agent.common.no_input') : value.reason}` : '')}]\r\n`));
+      term.write(`\r\n[${tr('srf-system-agent.resources.shell_ended_exit', value.exit, value.reason ? ` · ${value.reason === 'idle' ? tr('srf-system-agent.common.no_input') : value.reason}` : '')}]\r\n`);
       id = null;
       say(toggle, t('srf-system-agent.common.open_terminal'));
     } else {
@@ -280,11 +280,11 @@ function initTerminal(host: ResourcesHost) {
   }, { allOrigins: true });  // 다른 로봇을 보는 동안에도
 
   const run = async (preset: Preset) => {
-    if (preset.confirm && !window.confirm(`${preset.title}: ${preset.confirm}\n\n${preset.cmd}`)) return;
+    if (preset.confirm && !window.confirm(`${tr(preset.title)}: ${tr(preset.confirm)}\n\n${preset.cmd}`)) return;
     if (!(await open())) return;
     if (preset.oneShot) {
       const reply = await host.rpc('system/command', { cmd: preset.cmd, timeout_s: 4 }).catch((error): { ok: boolean; output?: string; error?: string } => ({ ok: false, output: error.message }));
-      term.write(`\r\n[${preset.title}] ${String(reply.output ?? reply.error ?? '').replace(/\n/g, '\r\n')}\r\n`);
+      term.write(`\r\n[${tr(preset.title)}] ${String(reply.output ?? reply.error ?? '').replace(/\n/g, '\r\n')}\r\n`);
       return;
     }
     type(`${preset.cmd}\r`);

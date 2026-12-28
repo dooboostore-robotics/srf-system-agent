@@ -28,5 +28,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Web panel: the question before a restart, reboot or power off, the line under the graph and the answer of "Restart the engine" showed `<span lang=…>` and both languages; "cannot open" and "shell ended" stayed empty in the terminal.
 - Qt terminal panel: with several robots, terminal and command calls go to the robot on screen instead of the nearest one.
 - "Restart engine" no longer waits for an engine that has already ended but was not collected by its parent (a zombie).
