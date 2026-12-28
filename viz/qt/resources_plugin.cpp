@@ -185,7 +185,7 @@ void ResourcesPlugin::initialize(VizHost& host) {
   terminal_dock_->setObjectName("terminalDock");
   terminal_dock_->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea | Qt::BottomDockWidgetArea);
   terminal_dock_->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable | QDockWidget::DockWidgetClosable);
-  terminal_dock_->setWidget(new TerminalPanel(host.model().node(), terminal_dock_));
+  terminal_dock_->setWidget(new TerminalPanel(host.model(), terminal_dock_));
   host.add_dock(terminal_dock_, Qt::BottomDockWidgetArea);
 
   timer_ = new QTimer(this);

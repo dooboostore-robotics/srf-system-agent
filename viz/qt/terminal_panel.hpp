@@ -18,6 +18,10 @@ class Json;
 class Node;
 }  // namespace srf_engine
 
+namespace srf_viz::qt {
+class VizModel;
+}  // namespace srf_viz::qt
+
 namespace srf_system_agent::viz {
 
 class TerminalView;
@@ -27,7 +31,7 @@ class TerminalView;
 // 출력은 토픽 system/terminal/out.
 class TerminalPanel final : public QWidget {
  public:
-  TerminalPanel(srf_engine::Node& node, QWidget* parent);
+  TerminalPanel(srf_viz::qt::VizModel& model, QWidget* parent);
 
  private:
   struct Shared;
@@ -38,17 +42,20 @@ class TerminalPanel final : public QWidget {
     bool one_shot = false;  // 터미널이 아니라 system/command 로 (엔진의 자식 sh 라 $PPID = 엔진)
   };
 
-  void open(std::function<void()> then);
+  // 명령이 갈 App 하나: 셸이 열려 있으면 (여는 중이면) 그 App, 아니면 기준 ★
+  std::string target() const;
+  void open(const std::string& app, std::function<void()> then);  // 이미 열려 있으면 (여는 중이면) 그 셸로
+  void tell();  // [터미널 열기/닫기] 의 글: 셸이 ★ 아닌 App 에 있으면 그 이름도
   void run(const Preset& preset);
   void type(const std::string& data);
   void flush();
   void drain();
   void write(const QString& text);
   void render_buttons();
-  // 서비스 하나를 작업 스레드에서 부르고 응답 JSON 을 done 에 (실패면 {ok:false, error}). to: 이 App 의 것만 (기본 = 화면이 보는 로봇)
-  void call(const std::string& service, const srf_engine::Json& request, std::function<void(const srf_engine::Json&)> done,
-            const srf_engine::net::AppFilter& to = srf_engine::net::detail::publish_target());
+  // app_ 의 서비스 하나를 작업 스레드에서 부르고 응답 JSON 을 done 에 (실패면 {ok:false, error})
+  void call(const std::string& service, const srf_engine::Json& request, std::function<void(const srf_engine::Json&)> done);
 
+  srf_viz::qt::VizModel& model_;
   srf_engine::Node& node_;
   std::shared_ptr<Shared> shared_;
   QGridLayout* buttons_ = nullptr;
@@ -56,7 +63,9 @@ class TerminalPanel final : public QWidget {
   TerminalView* screen_ = nullptr;
   QTimer* timer_ = nullptr;
   int id_ = -1;  // 열린 셸 (없으면 -1)
-  srf_engine::net::AppFilter app_;  // 그 셸이 있는 App — 입력 · 크기 · 닫기는 여기로만
+  srf_engine::net::AppFilter app_;  // 그 셸이 있는 (여는) App — 모두 여기로만
+  std::string app_name_;  // 그 이름
+  std::string star_;  // 단추에 쓴 때의 ★
   bool opening_ = false;
   std::vector<std::function<void()>> after_open_;
   std::string queue_;  // 아직 안 보낸 키

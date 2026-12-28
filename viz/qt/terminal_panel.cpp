@@ -23,6 +23,7 @@
 #include "srf_viz/core/i18n.hpp"
 #include "srf_viz/qt/background.hpp"
 #include "srf_viz/qt/translator.hpp"
+#include "srf_viz/qt/viz_model.hpp"
 #include "core/terminal_text.hpp"
 #include "srf_system_agent/nodes/system_agent_node.hpp"
 
@@ -100,7 +101,7 @@ struct TerminalPanel::Shared {
   std::vector<std::string> out;
 };
 
-TerminalPanel::TerminalPanel(srf_engine::Node& node, QWidget* parent) : QWidget(parent), node_(node), shared_(std::make_shared<Shared>()) {
+TerminalPanel::TerminalPanel(srf_viz::qt::VizModel& model, QWidget* parent) : QWidget(parent), model_(model), node_(model.node()), shared_(std::make_shared<Shared>()) {
   auto* layout = new QVBoxLayout(this);
   layout->setContentsMargins(8, 8, 8, 8);
   buttons_ = new QGridLayout;
@@ -115,7 +116,7 @@ TerminalPanel::TerminalPanel(srf_engine::Node& node, QWidget* parent) : QWidget(
     request["id"] = id_;
     request["cols"] = screen_->cols();
     request["rows"] = screen_->rows();
-    call("system/terminal/resize", request, [](const Json&) {}, app_);
+    call("system/terminal/resize", request, [](const Json&) {});
   };
   layout->addWidget(screen_, 1);
   auto* note = srf_viz::qt::say(new QLabel(this), "srf-system-agent.common.a_button_types_its_command");
@@ -123,18 +124,18 @@ TerminalPanel::TerminalPanel(srf_engine::Node& node, QWidget* parent) : QWidget(
   note->setStyleSheet("color: #8e9bb0;");
   layout->addWidget(note);
 
-  toggle_ = srf_viz::qt::say(new QPushButton(this), "srf-system-agent.common.open_terminal");
+  toggle_ = new QPushButton(this);
   connect(toggle_, &QPushButton::clicked, this, [this] {
-    if (id_ < 0) return open([] {});
+    if (id_ < 0) return open(target(), [] {});
     Json request = Json::object();
     request["id"] = id_;
     call("system/terminal/close", request, [this](const Json& reply) {  // {id, exit} 가 오면 정리된다
       if (reply["ok"].as_bool()) return;
       id_ = -1;  // 엔진이 다시 켜져 그 셸이 없다
-      srf_viz::qt::say(toggle_, "srf-system-agent.common.open_terminal");
-    }, app_);
+      tell();
+    });
   });
-  srf_viz::qt::on_language(this, [this] { render_buttons(); });
+  srf_viz::qt::on_language(this, [this] { render_buttons(), tell(); });
 
   // 깊게 (web 게이트웨이와 같다): 선이 잠깐 막혀도 출력 조각을 버리지 않게
   node_.subscribe<srf_engine::msgs::String>(
@@ -149,11 +150,11 @@ TerminalPanel::TerminalPanel(srf_engine::Node& node, QWidget* parent) : QWidget(
   timer_->start(40);
 }
 
-void TerminalPanel::call(const std::string& service, const Json& request, std::function<void(const Json&)> done, const srf_engine::net::AppFilter& to) {
+void TerminalPanel::call(const std::string& service, const Json& request, std::function<void(const Json&)> done) {
   srf_viz::qt::run_in_background(
       this,
-      [node = &node_, service, text = request.dump(), to] {
-        const srf_engine::net::detail::PublishTargetScope scope(to);
+      [node = &node_, service, text = request.dump(), app = app_] {
+        const srf_engine::net::detail::PublishTargetScope scope(app);
         return node->call_service<srf_engine::msgs::String, srf_engine::msgs::String>(service, srf_engine::msgs::String{text}).data;
       },
       [service, done = std::move(done)](std::optional<std::string> reply, const std::string& error) {
@@ -168,11 +169,23 @@ void TerminalPanel::call(const std::string& service, const Json& request, std::f
       });
 }
 
-void TerminalPanel::open(std::function<void()> then) {
+std::string TerminalPanel::target() const { return id_ >= 0 || opening_ ? app_name_ : model_.focus_robot(); }
+
+void TerminalPanel::tell() {
+  star_ = model_.focus_robot();
+  const std::string where = model_.app_label(app_name_);
+  toggle_->setText(id_ < 0 ? QObject::tr("srf-system-agent.common.open_terminal")
+                   : app_name_ == star_ ? QObject::tr("srf-system-agent.common.close_terminal")
+                                        : q(srf_viz::i18n::text("srf-system-agent.resources.close_terminal_on", where.c_str())));
+}
+
+void TerminalPanel::open(const std::string& app, std::function<void()> then) {
   if (id_ >= 0) return then();
   after_open_.push_back(std::move(then));
   if (opening_) return;
   opening_ = true;
+  app_name_ = app;  // 여는 동안 ★ 이 바뀌어도 여기에 연다
+  app_ = app.empty() ? srf_engine::net::AppFilter{} : srf_engine::net::app_named(app);
   screen_->show();
   Json request = Json::object();
   request["cols"] = screen_->cols();
@@ -192,17 +205,20 @@ void TerminalPanel::open(std::function<void()> then) {
       return;
     }
     id_ = static_cast<int>(reply["id"].as_int(-1));
-    srf_viz::qt::say(toggle_, "srf-system-agent.common.close_terminal");
+    tell();
     screen_->setFocus();
     for (auto& next : after) next();
   });
 }
 
 void TerminalPanel::run(const Preset& preset) {
+  const std::string app = target();  // 확인 창이 떠 있는 동안 ★ 이 바뀌어도 창이 말한 App 으로
+  const std::string on = app.empty() ? "" : srf_viz::i18n::text("srf-system-agent.resources.runs_on", model_.app_label(app).c_str()) + "\n";
   if (!preset.confirm.isEmpty() &&
-      QMessageBox::question(this, preset.title, QString("%1: %2\n\n%3").arg(preset.title, preset.confirm, preset.cmd)) != QMessageBox::Yes)
+      QMessageBox::question(this, preset.title, q(on) + QString("%1: %2\n\n%3").arg(preset.title, preset.confirm, preset.cmd)) != QMessageBox::Yes)
     return;
-  open([this, preset] {
+  open(app, [this, preset] {
+    screen_->setFocus();  // 셸이 이미 열려 있었으면 초점이 단추에 남아 스페이스가 또 누른다
     if (!preset.one_shot) return type(preset.cmd.toStdString() + "\r");
     Json request = Json::object();
     request["cmd"] = preset.cmd.toStdString();
@@ -241,6 +257,7 @@ void TerminalPanel::drain() {
     std::lock_guard<std::mutex> lock(shared_->mutex);
     out.swap(shared_->out);
   }
+  if (star_ != model_.focus_robot()) tell();
   for (const auto& text : out) {
     const auto value = Json::parse(text);
     if (!value || !value->is_object() || id_ < 0 || (*value)["id"].as_int(-1) != id_) continue;
@@ -250,7 +267,7 @@ void TerminalPanel::drain() {
                 .arg((*value)["exit"].as_int())
                 .arg(reason.empty() ? QString() : QString(" · %1").arg(reason == "idle" ? QObject::tr("srf-system-agent.common.no_input") : q(reason))));
       id_ = -1;
-      srf_viz::qt::say(toggle_, "srf-system-agent.common.open_terminal");
+      tell();
     } else {
       write(q(terminal_text(pending_, (*value)["data"].as_string())));
     }
