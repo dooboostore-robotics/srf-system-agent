@@ -18,8 +18,8 @@ export interface CommandsTerminal extends HTMLElement {
   forget(index: number): void;
   /** the terminal of xterm lives in it */
   readonly box: HTMLElement;
-  /** is a shell open? */
-  opened(on: boolean): void;
+  /** is a shell open? elsewhere: the App it is on, when that is not the reference ('' = it is) */
+  opened(on: boolean, elsewhere: string): void;
   keep(saved: readonly Preset[]): void;
 }
 
@@ -38,6 +38,7 @@ export default (w: Window) => {
     forget!: CommandsTerminal['forget'];
     readonly box = element('div', 'res-term');
     private on = false;
+    private elsewhere = '';
     @query('.res-cmds') private buttons!: HTMLElement | null;
 
     constructor() {
@@ -67,13 +68,17 @@ export default (w: Window) => {
       this.draw();
     }
 
-    opened(on: boolean) {  // only the text: the button may be held down now
+    opened(on: boolean, elsewhere: string) {  // only the text: the button may be held down now
       this.on = on;
+      this.elsewhere = elsewhere;
       const button = this.querySelector<HTMLElement>('[data-toggle]');
       if (button) say(button, this.name());
     }
 
-    private name() { return this.on ? t('srf-system-agent.common.close_terminal') : t('srf-system-agent.common.open_terminal'); }
+    private name() {
+      if (!this.on) return t('srf-system-agent.common.open_terminal');
+      return this.elsewhere ? t('srf-system-agent.resources.close_terminal_on', this.elsewhere) : t('srf-system-agent.common.close_terminal');
+    }
 
     keep(saved: readonly Preset[]) {
       this.saved = saved;

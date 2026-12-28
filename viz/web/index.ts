@@ -28,9 +28,9 @@ type ResourcesHost = {
   onTopic(name: 'diagnostics', callback: (message: SrfViz.Messages[10]) => void): () => void;
   onTopic(name: 'system/terminal/out', callback: (message: SrfViz.Messages[2], origin: string) => void, options: SrfViz.TopicOptions): () => void;
   /** app = 꼬리표: 그 App 의 것을 부른다 */
-  rpc(method: 'system/terminal/open', params: { cols: number; rows: number }): Promise<{ ok: true; id: number; app: string } | { ok: false; error?: string }>;
+  rpc(method: 'system/terminal/open', params: { cols: number; rows: number }, timeoutMs: undefined, app: string): Promise<{ ok: true; id: number; app: string } | { ok: false; error?: string }>;
   rpc(method: 'system/terminal/resize' | 'system/terminal/close', params: { id: number; cols?: number; rows?: number }, timeoutMs: undefined, app: string): Promise<{ ok: boolean }>;
-  rpc(method: 'system/command', params: { cmd: string; timeout_s: number }): Promise<{ ok: boolean; output?: string; error?: string }>;
+  rpc(method: 'system/command', params: { cmd: string; timeout_s: number }, timeoutMs: undefined, app: string): Promise<{ ok: boolean; output?: string; error?: string }>;
   sendString(topic: string, text: string): void;
 } & SrfViz.Host;
 
@@ -77,6 +77,10 @@ function initTerminal(host: ResourcesHost) {
   let id: number | null = null;
   let app = '';  // 셸이 있는 App "이름#id" — 입력 · 크기 · 닫기는 여기로만, 출력도 여기 것만 (번호는 로봇마다 1 부터라 겹친다)
   let opening: Promise<boolean> | null = null;
+  // 명령이 갈 곳은 하나: 셸이 열려 있으면 (여는 중이면) 그 App, 아니면 기준 ★
+  const target = () => (id !== null || opening ? app : host.reference());
+  const tell = () => panel.opened(id !== null, app === host.reference() ? '' : host.appLabel(app));
+  window.addEventListener('app-reference', tell);
   let queue = '';
   let flushTimer = 0;
 
@@ -95,6 +99,7 @@ function initTerminal(host: ResourcesHost) {
   const open = async () => {
     if (id !== null) return true;
     if (opening) return opening;
+    app = host.reference();  // 여는 동안 ★ 이 바뀌어도 여기에 연다
     opening = (async () => {
       if (!term) {
         if (!document.getElementById('xterm-style')) {
@@ -117,14 +122,14 @@ function initTerminal(host: ResourcesHost) {
       }
       box.hidden = false;
       fit.fit();
-      const reply = await host.rpc('system/terminal/open', { cols: term.cols, rows: term.rows }).catch((error): { ok: false; error: string } => ({ ok: false, error: error.message }));
+      const reply = await host.rpc('system/terminal/open', { cols: term.cols, rows: term.rows }, undefined, app).catch((error): { ok: false; error: string } => ({ ok: false, error: error.message }));
       if (!reply.ok) {
         term.write(`[${tr('srf-system-agent.resources.cannot_open', reply.error)}]\r\n`);
         return false;
       }
       app = reply.app;
       id = reply.id;
-      panel.opened(true);
+      tell();
       term.focus();
       return true;
     })();
@@ -138,17 +143,19 @@ function initTerminal(host: ResourcesHost) {
     if (value.exit !== undefined) {
       term.write(`\r\n[${tr('srf-system-agent.resources.shell_ended_exit', value.exit, value.reason ? ` · ${value.reason === 'idle' ? tr('srf-system-agent.common.no_input') : value.reason}` : '')}]\r\n`);
       id = null;
-      panel.opened(false);
+      tell();
     } else {
       term.write(value.data);
     }
   }, { allOrigins: true });  // 다른 로봇을 보는 동안에도
 
   const run = async (preset: Preset) => {
-    if (preset.confirm && !window.confirm(`${tr(preset.title)}: ${tr(preset.confirm)}\n\n${preset.cmd}`)) return;
+    const to = host.appLabel(target());
+    if (preset.confirm && !window.confirm(`${to && `${tr('srf-system-agent.resources.runs_on', to)}\n`}${tr(preset.title)}: ${tr(preset.confirm)}\n\n${preset.cmd}`)) return;
     if (!(await open())) return;
+    term.focus();  // 셸이 이미 열려 있었으면 초점이 단추에 남아 Enter 가 또 누른다
     if (preset.oneShot) {
-      const reply = await host.rpc('system/command', { cmd: preset.cmd, timeout_s: 4 }).catch((error): { ok: boolean; output?: string; error?: string } => ({ ok: false, output: error.message }));
+      const reply = await host.rpc('system/command', { cmd: preset.cmd, timeout_s: 4 }, undefined, app).catch((error): { ok: boolean; output?: string; error?: string } => ({ ok: false, output: error.message }));
       term.write(`\r\n[${tr(preset.title)}] ${String(reply.output ?? reply.error ?? '').replace(/\n/g, '\r\n')}\r\n`);
       return;
     }
@@ -160,7 +167,7 @@ function initTerminal(host: ResourcesHost) {
   panel.toggle = () => {
     if (id === null) { open(); return; }
     host.rpc('system/terminal/close', { id }, undefined, app).catch(() => ({ ok: false })).then((reply) => {  // {id, exit} 가 오면 정리된다
-      if (!reply.ok) { id = null; panel.opened(false); }  // 엔진이 다시 켜져 그 셸이 없다
+      if (!reply.ok) { id = null; tell(); }  // 엔진이 다시 켜져 그 셸이 없다
     });
   };
   panel.add = () => {

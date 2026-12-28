@@ -28,6 +28,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Web panel, several robots: with a terminal open on one robot and the reference on another, "Restart the engine" went to the reference while Reboot and Power off went to the robot of the terminal. Every command now goes to one App: the one with the open terminal, else the reference. The question before a command names it, and "Close terminal" names the robot when it is not the reference.
 - Web panel: the question before a restart, reboot or power off, the line under the graph and the answer of "Restart the engine" showed `<span lang=…>` and both languages; "cannot open" and "shell ended" stayed empty in the terminal.
 - Qt terminal panel: with several robots, terminal and command calls go to the robot on screen instead of the nearest one.
 - "Restart engine" no longer waits for an engine that has already ended but was not collected by its parent (a zombie).

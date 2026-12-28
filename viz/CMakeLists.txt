@@ -30,6 +30,14 @@ if(TARGET srf_viz::web AND TARGET srf_system_agent::srf_system_agent AND NOT TAR
   target_compile_definitions(srf_system_agent_viz_web PRIVATE SRF_SYSTEM_AGENT_VIZ_WEB_WWW="${CMAKE_CURRENT_SOURCE_DIR}/../artifacts/viz/web")
   target_compile_options(srf_system_agent_viz_web PRIVATE -Wall -Wextra -Wpedantic)
   srf_viz_web_library(srf_system_agent_viz_web)  # web/*.ts → ../artifacts/viz/web/srf_system_agent.js
+  if(SRF_SYSTEM_AGENT_BUILD_TESTS AND NODE_EXECUTABLE)  # 진짜 Chrome 으로: 없으면 건너뛴다
+    get_target_property(_srf_system_agent_viz_dir srf_viz_core SOURCE_DIR)
+    add_executable(srf_system_agent_viz_web_viewer tests/web_viewer.cpp)
+    target_link_libraries(srf_system_agent_viz_web_viewer PRIVATE srf_system_agent::viz_web)
+    target_compile_options(srf_system_agent_viz_web_viewer PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME srf_system_agent_viz_web COMMAND ${NODE_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_web.mjs $<TARGET_FILE:srf_system_agent_viz_web_viewer> ${_srf_system_agent_viz_dir})
+    set_tests_properties(srf_system_agent_viz_web PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+  endif()
 endif()
 
 if(TARGET srf_viz::tui AND TARGET srf_system_agent_viz_core AND NOT TARGET srf_system_agent_viz_tui)
