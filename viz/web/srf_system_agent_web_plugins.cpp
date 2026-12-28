@@ -15,7 +15,7 @@
 
 namespace srf_system_agent::viz {
 
-ResourcesWebPlugin::ResourcesWebPlugin() : VizWebPlugin({"resources", srf_viz::i18n::english("srf-system-agent.common.resources"), "/plugins/resources.js"}) {}
+ResourcesWebPlugin::ResourcesWebPlugin() : VizWebPlugin({"resources", srf_viz::i18n::english("srf-system-agent.common.resources"), "/srf_system_agent.js"}) {}
 
 void ResourcesWebPlugin::configure(srf_viz::web::VizWebHost& host) {
   host.add_www(SRF_SYSTEM_AGENT_VIZ_WEB_WWW);

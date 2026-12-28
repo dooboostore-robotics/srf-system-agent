@@ -7,8 +7,8 @@
 
 namespace srf_system_agent::viz {
 
-// Web viewer panel "resources": /plugins/resources.js (machine status + web terminal). configure() adds this repo's
-// viz/web/www, relays the topic system/terminal/out and attaches the gateway RPCs system/command and
+// Web viewer panel "resources": /srf_system_agent.js (machine status + web terminal, made from viz/web/index.ts). configure() adds this
+// repo's artifacts/viz/web, relays the topic system/terminal/out and attaches the gateway RPCs system/command and
 // system/terminal/{open,in,resize,close} (passed straight to the system_agent node's services).
 class ResourcesWebPlugin final : public srf_viz::web::VizWebPlugin {
  public:

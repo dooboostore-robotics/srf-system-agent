@@ -1,5 +1,5 @@
-import { say, t, tr } from '../i18n.js';
-import { element } from './util.js';
+import { say, t, tr } from 'srf-viz/i18n';
+import { element } from 'srf-viz/util';
 
 // 장비 자원(SystemAgent 노드): diagnostics 의 "Resources" 항목 — CPU · 코어별 · RAM · swap · GPU · 온도 · 이 프로세스 · 최근 2분 그래프
 const HISTORY = 120;  // 1 Hz 기준 2분
@@ -34,7 +34,7 @@ const RESTART_ENGINE = "setsid -f bash -c '{ while IFS= read -r -d \"\" e; do ex
   + "for i in $(seq 50); do readlink /proc/$p/exe >/dev/null || break; sleep 0.2; done; kill -9 $p 2>/dev/null; "
   + "cd \"$d\" && exec <$c && rm -f $c && exec xargs -0 env >\"$l\" 2>&1' bash $PPID </dev/null >/dev/null 2>&1; "
   + "echo \"Engine pid $PPID: stops in 1 s and starts again with the same command\"";
-const PRESETS = [
+const PRESETS: Preset[] = [
   { title: t('srf-system-agent.common.network'), cmd: 'ip -br addr' },
   { title: 'WiFi', cmd: 'nmcli -f IN-USE,SSID,SIGNAL,RATE dev wifi 2>/dev/null || iwconfig' },
   { title: t('srf-system-agent.common.disk'), cmd: 'df -h' },
@@ -54,9 +54,9 @@ function installStyle() {
   document.head.append(style);
 }
 
-const levelClass = (percent) => (percent >= 90 ? 'bad' : percent >= 70 ? 'warn' : '');
+const levelClass = (percent: number) => (percent >= 90 ? 'bad' : percent >= 70 ? 'warn' : '');
 
-function makeRow(parent, label) {
+function makeRow(parent: ParentNode, label: string) {
   const row = element('div', 'res-row');
   const bar = element('div', 'res-bar');
   const fill = document.createElement('i');
@@ -66,7 +66,7 @@ function makeRow(parent, label) {
   row.hidden = true;  // 값이 올 때만 보인다 (swap · GPU 는 없는 장비가 있다)
   parent.append(row);
   return {
-    set(percent, text) {
+    set(percent: number, text: string) {
       row.hidden = false;
       fill.style.width = `${Math.max(0, Math.min(100, percent))}%`;
       fill.className = levelClass(percent);
@@ -76,7 +76,18 @@ function makeRow(parent, label) {
   };
 }
 
-export function init(host) {
+type Preset = { title: SrfViz.Said; cmd: string; confirm?: SrfViz.Said; oneShot?: boolean };
+type ResourcesHost = {
+  onTopic(name: 'diagnostics', callback: (message: SrfViz.Messages[10]) => void): () => void;
+  onTopic(name: 'system/terminal/out', callback: (message: SrfViz.Messages[2], origin: string) => void, options: SrfViz.TopicOptions): () => void;
+  /** app = 꼬리표: 그 App 의 것을 부른다 */
+  rpc(method: 'system/terminal/open', params: { cols: number; rows: number }): Promise<{ ok: true; id: number; app: string } | { ok: false; error?: string }>;
+  rpc(method: 'system/terminal/resize' | 'system/terminal/close', params: { id: number; cols?: number; rows?: number }, timeoutMs: undefined, app: string): Promise<{ ok: boolean }>;
+  rpc(method: 'system/command', params: { cmd: string; timeout_s: number }): Promise<{ ok: boolean; output?: string; error?: string }>;
+  sendString(topic: string, text: string): void;
+} & SrfViz.Host;
+
+function resources(host: ResourcesHost) {
   installStyle();
   const body = host.addPanel(t('srf-system-agent.common.resources'));
   const head = element('div', 'res-head');
@@ -97,7 +108,7 @@ export function init(host) {
   spark.setAttribute('preserveAspectRatio', 'none');
   const lineCpu = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
   const lineMem = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-  for (const [line, color] of [[lineCpu, 'var(--accent)'], [lineMem, 'var(--warn)']]) {
+  for (const [line, color] of [[lineCpu, 'var(--accent)'], [lineMem, 'var(--warn)']] as const) {
     line.setAttribute('fill', 'none');
     line.setAttribute('stroke', color);
     line.setAttribute('stroke-width', '1.5');
@@ -109,18 +120,18 @@ export function init(host) {
   body.prepend(head);
   body.append(spark, legend, detail);
 
-  const history = { cpu: [], mem: [] };
+  const history: Record<'cpu' | 'mem', number[]> = { cpu: [], mem: [] };
   let last = 0;
 
-  const points = (values) => values.map((v, i) => `${HISTORY - values.length + i},${100 - Math.max(0, Math.min(100, v))}`).join(' ');
-  const push = (list, value) => { list.push(value); if (list.length > HISTORY) list.shift(); };
+  const points = (values: number[]) => values.map((v, i) => `${HISTORY - values.length + i},${100 - Math.max(0, Math.min(100, v))}`).join(' ');
+  const push = (list: number[], value: number) => { list.push(value); if (list.length > HISTORY) list.shift(); };
 
   host.onTopic('diagnostics', (message) => {
     for (const status of (message.status || [])) {
       if (status.name !== 'Resources') continue;
       last = performance.now();
-      const v = Object.fromEntries((status.values || []).map((e) => [e.key, e.value]));
-      const num = (key) => (v[key] !== undefined ? Number(v[key]) : NaN);
+      const v: Record<string, string> = Object.fromEntries((status.values || []).map((e) => [e.key, e.value]));
+      const num = (key: string) => (v[key] !== undefined ? Number(v[key]) : NaN);
       say(title, status.hardware_id || t('srf-system-agent.common.resources'));
       state.textContent = status.message || '-';
       state.style.color = status.level >= 2 ? 'var(--bad)' : status.level === 1 ? 'var(--warn)' : 'var(--accent)';
@@ -176,19 +187,31 @@ export function init(host) {
   }, 1000);
 }
 
+/** xterm.js: 뷰어가 /vendor/xterm 으로 준다. 여기서 쓰는 몫만 */
+interface Terminal {
+  cols: number;
+  rows: number;
+  open(parent: HTMLElement): void;
+  loadAddon(addon: unknown): void;
+  onData(callback: (data: string) => void): void;
+  onResize(callback: (size: { cols: number; rows: number }) => void): void;
+  write(data: SrfViz.Said): void;
+  focus(): void;
+}
+
 // 웹 터미널 (system_agent 의 system/terminal/* · 토픽 system/terminal/out). [열기] 를 눌러야 로봇에 셸이 열린다
-function initTerminal(host) {
+function initTerminal(host: ResourcesHost) {
   const body = host.addPanel(t('srf-system-agent.resources.commands_terminal'));
   const buttons = element('div', 'res-cmds');
   const box = element('div', 'res-term');
   box.hidden = true;
   const note = element('div', 'res-note', t('srf-system-agent.common.a_button_types_its_command'));
   body.append(buttons, box, note);
-  let term = null;
-  let fit = null;
-  let id = null;
+  let term: Terminal = null!;
+  let fit: { fit(): void } = null!;
+  let id: number | null = null;
   let app = '';  // 셸이 있는 App "이름#id" — 입력 · 크기 · 닫기는 여기로만, 출력도 여기 것만 (번호는 로봇마다 1 부터라 겹친다)
-  let opening = null;
+  let opening: Promise<boolean> | null = null;
   let queue = '';
   let flushTimer = 0;
 
@@ -202,7 +225,7 @@ function initTerminal(host) {
     }
     queue = '';
   };
-  const type = (data) => { queue += data; if (!flushTimer) flushTimer = setTimeout(flush, 0); };
+  const type = (data: string) => { queue += data; if (!flushTimer) flushTimer = setTimeout(flush, 0); };
 
   const open = async () => {
     if (id !== null) return true;
@@ -216,6 +239,7 @@ function initTerminal(host) {
           link.href = '/vendor/xterm/xterm.css';
           document.head.append(link);
         }
+        // @ts-expect-error 뷰어가 주는 파일이라 타입이 없다
         const [{ Terminal }, { FitAddon }] = await Promise.all([import('/vendor/xterm/xterm.mjs'), import('/vendor/xterm/addon-fit.mjs')]);
         term = new Terminal({ fontSize: 12, scrollback: 5000, convertEol: false });
         fit = new FitAddon();
@@ -228,7 +252,7 @@ function initTerminal(host) {
       }
       box.hidden = false;
       fit.fit();
-      const reply = await host.rpc('system/terminal/open', { cols: term.cols, rows: term.rows }).catch((error) => ({ ok: false, error: error.message }));
+      const reply = await host.rpc('system/terminal/open', { cols: term.cols, rows: term.rows }).catch((error): { ok: false; error: string } => ({ ok: false, error: error.message }));
       if (!reply.ok) {
         term.write(t((tr) => `[${tr('srf-system-agent.resources.cannot_open', reply.error)}]\r\n`));
         return false;
@@ -255,18 +279,18 @@ function initTerminal(host) {
     }
   }, { allOrigins: true });  // 다른 로봇을 보는 동안에도
 
-  const run = async (preset) => {
+  const run = async (preset: Preset) => {
     if (preset.confirm && !window.confirm(`${preset.title}: ${preset.confirm}\n\n${preset.cmd}`)) return;
     if (!(await open())) return;
     if (preset.oneShot) {
-      const reply = await host.rpc('system/command', { cmd: preset.cmd, timeout_s: 4 }).catch((error) => ({ ok: false, output: error.message }));
+      const reply = await host.rpc('system/command', { cmd: preset.cmd, timeout_s: 4 }).catch((error): { ok: boolean; output?: string; error?: string } => ({ ok: false, output: error.message }));
       term.write(`\r\n[${preset.title}] ${String(reply.output ?? reply.error ?? '').replace(/\n/g, '\r\n')}\r\n`);
       return;
     }
     type(`${preset.cmd}\r`);
   };
 
-  const saved = () => { try { return JSON.parse(localStorage.getItem(SAVED_KEY)) || []; } catch { return []; } };
+  const saved = (): { title: string; cmd: string }[] => { try { return JSON.parse(localStorage.getItem(SAVED_KEY)!) || []; } catch { return []; } };
   const toggle = element('button', '', t('srf-system-agent.common.open_terminal'));
   toggle.addEventListener('click', () => {
     if (id === null) { open(); return; }
@@ -306,3 +330,5 @@ function initTerminal(host) {
   };
   render();
 }
+
+export const plugins = { resources };

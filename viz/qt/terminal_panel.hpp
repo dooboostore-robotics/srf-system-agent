@@ -22,7 +22,7 @@ namespace srf_system_agent::viz {
 
 class TerminalView;
 
-// "명령 · 터미널" 독 — web 의 resources.js initTerminal 과 같은 일: [터미널 열기/닫기] · 장비 명령 프리셋 · 직접 만든 버튼 (+ 버튼, 우클릭 = 지우기,
+// "명령 · 터미널" 독 — web 의 index.ts initTerminal 과 같은 일: [터미널 열기/닫기] · 장비 명령 프리셋 · 직접 만든 버튼 (+ 버튼, 우클릭 = 지우기,
 // QSettings 에 기억) · 로봇 셸. system_agent 의 서비스 system/terminal/{open,resize,close} · system/command, 입력은 토픽 system/terminal/in (연 로봇에게만),
 // 출력은 토픽 system/terminal/out.
 class TerminalPanel final : public QWidget {

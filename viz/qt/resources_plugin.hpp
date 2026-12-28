@@ -15,7 +15,7 @@ class QWidget;
 namespace srf_system_agent::viz {
 
 // 장비 자원 플러그인: CPU · 코어별 · RAM · swap · GPU · 온도 · 이 프로세스 · 최근 2분 그래프 (SystemAgentNode 노드가 diagnostics 로 낸다).
-// 4 초 동안 안 오면 "끊김". 같은 플러그인이 "명령 · 터미널" 독 (TerminalPanel) 도 단다 — web 의 resources.js 와 같다.
+// 4 초 동안 안 오면 "끊김". 같은 플러그인이 "명령 · 터미널" 독 (TerminalPanel) 도 단다 — web 의 index.ts 와 같다.
 class ResourcesPlugin final : public QObject, public srf_viz::qt::VizPlugin {
   Q_OBJECT
 
