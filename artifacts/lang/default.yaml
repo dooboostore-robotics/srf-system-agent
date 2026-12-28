@@ -41,7 +41,7 @@ translation:
   "srf-system-agent.resources.this_process_cpu_one_core": "this process CPU %1 (one core = 100)"
   "srf-system-agent.resources.this_process_cpu_one_core_2": "this process CPU %s%% (one core = 100)"
   "srf-system-agent.resources.waiting": "waiting"
-  "srf-system-agent.system_agent.a_robot_with_security_off": "A robot with security off gives no shell. In its app.yaml, set network.security: true, key_file and clients (name and public key of the apps that may connect)"
+  "srf-system-agent.system_agent.a_robot_with_security_off": "A robot with security off gives no shell. In its app.yaml, set network.security: true, secret_key_file and clients (name and public key of the apps that may connect)"
   "srf-system-agent.terminal.cannot_open": "cannot open: %1"
   "srf-system-agent.terminal.delete_button": "Delete button"
   "srf-system-agent.terminal.delete_the_button": "Delete the button '%1'?"
