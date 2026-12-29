@@ -20,7 +20,7 @@ SRF_TEST(resources_screen_shows_gauges_history_and_state) {
   app.install(std::make_unique<srf_system_agent::viz::ResourcesTuiPlugin>());
   srf_viz::tui::TuiDriver drive(app, 120, 30);
 
-  drive.press("p");  // 탭 글자 = 바로 그 탭
+  drive.open_tab("p");
   CHECK(drive.shows("Main › Resources (CPU · RAM · GPU)"));
   CHECK(drive.shows("Resources: none"));
 
