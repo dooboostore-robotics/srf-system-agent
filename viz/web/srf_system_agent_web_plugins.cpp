@@ -19,8 +19,8 @@ ResourcesWebPlugin::ResourcesWebPlugin() : VizWebPlugin({"resources", srf_viz::i
 
 void ResourcesWebPlugin::configure(srf_viz::web::VizWebHost& host) {
   host.add_www(SRF_SYSTEM_AGENT_VIZ_WEB_WWW);
-  // web terminal output (batched every 40 ms — deep queue so nothing is dropped)
-  host.add_topic({"system/terminal/out", srf_engine::net::Kind::String, srf_engine::QoS{100}});
+  // web terminal output (batched every 40 ms — deep queue so nothing is dropped). From every App: a shell stays open while another App is chosen
+  host.add_topic({"system/terminal/out", srf_engine::net::Kind::String, srf_engine::QoS{100}, true});
   srf_engine::Context& context = host.context();
   // machine commands (system_agent): one-shot command and web terminal. Passed through as is (moved from srf-viz's core RPCs)
   for (const char* service : {"system/command", "system/terminal/open", "system/terminal/in", "system/terminal/resize", "system/terminal/close"}) {

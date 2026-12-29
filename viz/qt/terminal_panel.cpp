@@ -137,7 +137,8 @@ TerminalPanel::TerminalPanel(srf_viz::qt::VizModel& model, QWidget* parent) : QW
   });
   srf_viz::qt::on_language(this, [this] { render_buttons(), tell(); });
 
-  // 깊게 (web 게이트웨이와 같다): 선이 잠깐 막혀도 출력 조각을 버리지 않게
+  // 깊게 (web 게이트웨이와 같다): 선이 잠깐 막혀도 출력 조각을 버리지 않게. 다른 App 을 골라도 열어 둔 셸의 출력은 온다
+  model_.reception().from_all("system/terminal/out");
   node_.subscribe<srf_engine::msgs::String>(
       "system/terminal/out",
       [shared = shared_](const srf_engine::msgs::String& message) {
