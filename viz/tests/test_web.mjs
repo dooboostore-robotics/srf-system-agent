@@ -28,11 +28,11 @@ try {
     };
     await until(() => evaluate("Boolean(document.querySelector('srf-system-agent-terminal button'))"));
     await evaluate(`globalThis.star = '${A}'; globalThis.sent = []; globalThis.slow = 0;
-      { const { host } = srfViz, { rpc } = host;
+      { const { host } = srfViz, { callService } = host;
         host.reference = () => star;
-        host.sendString = (topic, text) => { sent.push([...topic.split('\\0'), JSON.parse(text).data]); return true; };
-        host.rpc = async (method, params, timeout, app = star) => {
-          if (!method.startsWith('system/')) return rpc(method, params, timeout, app);
+        host.publishString = (topic, text) => { sent.push([...topic.split('\\0'), JSON.parse(text).data]); return true; };
+        host.callService = async (method, params, { app = star, ...options } = {}) => {
+          if (!method.startsWith('system/')) return callService(method, params, { ...options, app });
           if (method !== 'system/terminal/resize') sent.push([method, app]);
           await new Promise((ok) => setTimeout(ok, slow));
           return { ok: method !== 'system/terminal/close', id: 1, app, output: '' };

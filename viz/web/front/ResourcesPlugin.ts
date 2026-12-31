@@ -6,7 +6,7 @@ import { Commands } from './terminal/Commands.ts';
 import { Shell, type ShellHost } from './terminal/Shell.ts';
 
 export type ResourcesHost = ShellHost & {
-  onTopic(name: 'diagnostics', callback: (message: SrfViz.Messages[10]) => void): () => void;
+  subscribe(name: 'diagnostics', callback: (message: SrfViz.Messages[10]) => void): () => void;
 } & SrfViz.Host;
 
 /**

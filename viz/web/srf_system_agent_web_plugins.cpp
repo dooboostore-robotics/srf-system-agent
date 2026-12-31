@@ -24,7 +24,7 @@ void ResourcesWebPlugin::configure(srf_viz::web::VizWebHost& host) {
   srf_engine::Context& context = host.context();
   // machine commands (system_agent): one-shot command and web terminal. Passed through as is (moved from srf-viz's core RPCs)
   for (const char* service : {"system/command", "system/terminal/open", "system/terminal/in", "system/terminal/resize", "system/terminal/close"}) {
-    host.rpc().add(service, [&context, service](const srf_engine::Json& params, const srf_viz::web::WebRpc::Notify&) {
+    host.rpc().add_service(service, [&context, service](const srf_engine::Json& params) {
       try {
         const auto response = context.services().call<srf_engine::msgs::String, srf_engine::msgs::String>(service, srf_engine::msgs::String{params.dump()});
         return srf_engine::Json::parse(response.data).value_or(srf_engine::Json(response.data));

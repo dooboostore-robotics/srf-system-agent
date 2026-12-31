@@ -21,7 +21,7 @@ export class Commands {
     if (!(await shell.open())) return;
     shell.focus();  // 셸이 이미 열려 있었으면 초점이 단추에 남아 Enter 가 또 누른다
     if (preset.oneShot) {
-      const reply = await host.rpc('system/command', { cmd: preset.cmd, timeout_s: 4 }, undefined, shell.app).catch((error): { ok: boolean; output?: string; error?: string } => ({ ok: false, output: error.message }));
+      const reply = await host.callService('system/command', { cmd: preset.cmd, timeout_s: 4 }, { app: shell.app }).catch((error): { ok: boolean; output?: string; error?: string } => ({ ok: false, output: error.message }));
       shell.write(`\r\n[${tr(preset.title)}] ${String(reply.output ?? reply.error ?? '').replace(/\n/g, '\r\n')}\r\n`);
       return;
     }

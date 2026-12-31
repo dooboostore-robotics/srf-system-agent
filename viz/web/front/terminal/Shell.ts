@@ -2,11 +2,11 @@ import { tr } from 'srf-viz/i18n';
 
 /** app = 꼬리표: 그 App 의 것을 부른다 */
 export type ShellHost = {
-  onTopic(name: 'system/terminal/out', callback: (message: SrfViz.Messages[2], origin: string) => void, options: SrfViz.TopicOptions): () => void;
-  rpc(method: 'system/terminal/open', params: { cols: number; rows: number }, timeoutMs: undefined, app: string): Promise<{ ok: true; id: number; app: string } | { ok: false; error?: string }>;
-  rpc(method: 'system/terminal/resize' | 'system/terminal/close', params: { id: number; cols?: number; rows?: number }, timeoutMs: undefined, app: string): Promise<{ ok: boolean }>;
-  rpc(method: 'system/command', params: { cmd: string; timeout_s: number }, timeoutMs: undefined, app: string): Promise<{ ok: boolean; output?: string; error?: string }>;
-  sendString(topic: string, text: string): void;
+  subscribe(name: 'system/terminal/out', callback: (message: SrfViz.Messages[2], origin: string) => void, options: SrfViz.TopicOptions): () => void;
+  callService(name: 'system/terminal/open', request: { cols: number; rows: number }, options: { app: string }): Promise<{ ok: true; id: number; app: string } | { ok: false; error?: string }>;
+  callService(name: 'system/terminal/resize' | 'system/terminal/close', request: { id: number; cols?: number; rows?: number }, options: { app: string }): Promise<{ ok: boolean }>;
+  callService(name: 'system/command', request: { cmd: string; timeout_s: number }, options: { app: string }): Promise<{ ok: boolean; output?: string; error?: string }>;
+  publishString(topic: string, text: string): void;
 } & SrfViz.Host;
 
 /** xterm.js: 뷰어가 /vendor/xterm 으로 준다. 여기서 쓰는 몫만 */
@@ -37,7 +37,7 @@ export class Shell {
   /** changed: 열렸거나 닫혔거나 기준 ★ 이 바뀌었다 */
   constructor(private readonly host: ShellHost, private readonly box: HTMLElement, private readonly changed: () => void) {
     host.references.subscribe(changed);
-    host.onTopic('system/terminal/out', ({ data }, origin) => this.receive(data, origin), { allOrigins: true });  // 다른 로봇을 보는 동안에도
+    host.subscribe('system/terminal/out', ({ data }, origin) => this.receive(data, origin), { allOrigins: true });  // 다른 로봇을 보는 동안에도
   }
 
   get on() { return this.id !== null; }
@@ -60,7 +60,7 @@ export class Shell {
     this.flushTimer = 0;
     this.queue = '';
     if (id === null) return;
-    for (let at = 0; at < queue.length; at += MOST) this.host.sendString(`system/terminal/in\0${app}`, JSON.stringify({ id, data: queue.slice(at, at + MOST) }));
+    for (let at = 0; at < queue.length; at += MOST) this.host.publishString(`system/terminal/in\0${app}`, JSON.stringify({ id, data: queue.slice(at, at + MOST) }));
   }
 
   async open() {
@@ -74,7 +74,7 @@ export class Shell {
   toggle() {
     const { id } = this;
     if (id === null) { this.open(); return; }
-    this.host.rpc('system/terminal/close', { id }, undefined, this.app).catch(() => ({ ok: false })).then((reply) => {  // {id, exit} 가 오면 정리된다
+    this.host.callService('system/terminal/close', { id }, { app: this.app }).catch(() => ({ ok: false })).then((reply) => {  // {id, exit} 가 오면 정리된다
       if (!reply.ok) this.end();  // 엔진이 다시 켜져 그 셸이 없다
     });
   }
@@ -84,7 +84,7 @@ export class Shell {
     this.box.hidden = false;
     this.fit.fit();
     const { cols, rows } = this.term;
-    const reply = await this.host.rpc('system/terminal/open', { cols, rows }, undefined, this.app).catch((error): { ok: false; error: string } => ({ ok: false, error: error.message }));
+    const reply = await this.host.callService('system/terminal/open', { cols, rows }, { app: this.app }).catch((error): { ok: false; error: string } => ({ ok: false, error: error.message }));
     if (!reply.ok) {
       this.write(`[${tr('srf-system-agent.resources.cannot_open', reply.error)}]\r\n`);
       return false;
@@ -107,7 +107,7 @@ export class Shell {
     box.hidden = false;
     term.open(box);
     term.onData((data) => this.type(data));
-    term.onResize(({ cols, rows }) => { if (this.id !== null) host.rpc('system/terminal/resize', { id: this.id, cols, rows }, undefined, this.app).catch(() => {}); });
+    term.onResize(({ cols, rows }) => { if (this.id !== null) host.callService('system/terminal/resize', { id: this.id, cols, rows }, { app: this.app }).catch(() => {}); });
     new window.ResizeObserver(() => { if (!box.hidden) this.fit.fit(); }).observe(box);
   }
 
