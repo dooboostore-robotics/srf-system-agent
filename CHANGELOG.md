@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The web plugin is classes, one file each (`viz/web/front/`: `ResourcesPlugin.ts`, `Resources.ts`, `terminal/`), and `index.ts` exports `PluginDefinition`s (needs the srf-viz with them). Names of the elements start with `srf-system-agent-`. The panel says that nothing comes after 3 s (was 4 s), as the other panels of devices do.
 - The web plugin is written in TypeScript with SWC (`viz/web/front/*.ts`) and built into one file, `artifacts/viz/web/srf_system_agent.js`, served as `/srf_system_agent.js` (was `/plugins/resources.js`). It looks and works as before, and needs a srf-viz that serves `/swc.js`.
 - The texts of the viewer plugins are in `artifacts/lang/`, one file per language, and shown in the language of the viewer (see "Texts in other languages" of srf-engine).
 

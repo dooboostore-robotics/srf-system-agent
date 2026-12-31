@@ -1,7 +1,7 @@
-// <srf-resources>: what the machine says about itself (SystemAgent, the "Resources" entry of diagnostics) and the last two minutes of CPU and RAM
+// <srf-system-agent-resources>: what the machine says about itself (SystemAgent, the "Resources" entry of diagnostics) and the last two minutes of CPU and RAM
 import { elementDefine, onConnectedAfter, onConnectedBody } from '@dooboostore/simple-web-component';
 import { say, t } from 'srf-viz/i18n';
-import { element } from 'srf-viz/util';
+import { elementOf } from 'srf-viz/util';
 
 export type Status = SrfViz.Messages[10]['status'][number];
 
@@ -15,8 +15,9 @@ const HISTORY = 120;  // 1 Hz 기준 2분
 const levelClass = (percent: number) => (percent >= 90 ? 'bad' : percent >= 70 ? 'warn' : '');
 
 export default (w: Window) => {
-  const tagName = 'srf-resources';
+  const tagName = 'srf-system-agent-resources';
   if (w.customElements.get(tagName)) return tagName;
+  const element = elementOf(w.document);
 
   @elementDefine(tagName, { window: w })
   class ResourcesImpl extends w.HTMLElement implements Resources {
@@ -30,7 +31,7 @@ export default (w: Window) => {
       const line = (name: string, color: string) => `<polyline data-line="${name}" fill="none" stroke="var(--${color})" stroke-width="1.5" vector-effect="non-scaling-stroke"></polyline>`;
       return `
         <style>
-          srf-resources { display:contents; }
+          srf-system-agent-resources { display:contents; }
           .res-row[hidden], .res-cores[hidden] { display:none; }  /* display:flex 가 hidden 속성을 덮지 않게 */
           .res-head { order:-1; display:flex; justify-content:space-between; gap:8px; font-size:12px; margin-bottom:6px; }
           .res-row { display:flex; align-items:center; gap:8px; margin:4px 0; font-size:12px; }
@@ -61,6 +62,7 @@ export default (w: Window) => {
     }
 
     show(status: Status) {
+      if (status.hardware_id !== this.status?.hardware_id) this.history = { cpu: [], mem: [] };  // another machine: its own graph
       this.status = status;
       this.gone = false;
       const values = new Map((status.values || []).map((entry) => [entry.key, Number(entry.value)]));

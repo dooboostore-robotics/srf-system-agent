@@ -1,7 +1,7 @@
-// <srf-commands-terminal>: the buttons of the commands and the box of the terminal. It only says which button was pressed: what is asked first and what is sent is in index.ts
+// <srf-system-agent-terminal>: the buttons of the commands and the box of the terminal. It only says which button was pressed: what is asked first and what is sent is in Commands.ts and Shell.ts
 import { elementDefine, eventClickDelegateLight, eventContextmenuDelegateLight, onConnectedAfter, onConnectedBody, query } from '@dooboostore/simple-web-component';
 import { say, t } from 'srf-viz/i18n';
-import { element } from 'srf-viz/util';
+import { elementOf } from 'srf-viz/util';
 
 export type Preset = { title: SrfViz.Said; cmd: string; confirm?: SrfViz.Said; oneShot?: boolean };
 
@@ -24,8 +24,9 @@ export interface CommandsTerminal extends HTMLElement {
 }
 
 export default (w: Window) => {
-  const tagName = 'srf-commands-terminal';
+  const tagName = 'srf-system-agent-terminal';
   if (w.customElements.get(tagName)) return tagName;
+  const element = elementOf(w.document);
 
   @elementDefine(tagName, { window: w })
   class CommandsTerminalImpl extends w.HTMLElement implements CommandsTerminal {
@@ -50,7 +51,7 @@ export default (w: Window) => {
     render() {
       return `
         <style>
-          srf-commands-terminal { display:contents; }
+          srf-system-agent-terminal { display:contents; }
           .res-cmds { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:6px; }
           .res-cmds button.danger { color:var(--bad); }
           .res-term { height:320px; background:#000; border-radius:4px; overflow:hidden; }

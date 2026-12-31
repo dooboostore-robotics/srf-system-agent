@@ -16,17 +16,17 @@ try {
   for (const [lang, text] of Object.entries(TEXTS)) {
     const page = await open(`${server.url}?debug&lang=${lang}`, { before: 'globalThis.asked = []; globalThis.answer = true; globalThis.confirm = (text) => { asked.push(text); return answer; };' });
     const { evaluate } = page;
-    const toggle = () => evaluate("document.querySelector('srf-commands-terminal button').innerText");
+    const toggle = () => evaluate("document.querySelector('srf-system-agent-terminal button').innerText");
     const until = async (is) => { for (let i = 0; i < 100; ++i) { if (await is().catch(() => false)) return; await sleep(100); } assert.fail('never: ' + is); };
-    const press = (label) => evaluate(`[...document.querySelectorAll('srf-commands-terminal button')].find((button) => button.innerText === ${JSON.stringify(label)}).click()`);
-    const star = (app) => evaluate(`star = '${app}'; dispatchEvent(new CustomEvent('app-reference', { detail: star })); 0`);
+    const press = (label) => evaluate(`[...document.querySelectorAll('srf-system-agent-terminal button')].find((button) => button.innerText === ${JSON.stringify(label)}).click()`);
+    const star = (app) => evaluate(`star = '${app}'; srfViz.host.references.next(star); 0`);
     /** what went out: [method, App, typed], one line per press; the first lines of the questions */
     const went = async () => {
       await sleep(300);
       const [out, questions] = await evaluate('[sent.splice(0), asked.splice(0)]');
       return [out.flatMap(([method, app, typed]) => (typed ? typed.split('\r').filter(Boolean).map((line) => [method, app, line]) : [[method, app]])), questions.map((text) => text.split('\n')[0])];
     };
-    await until(() => evaluate("Boolean(document.querySelector('srf-commands-terminal button'))"));
+    await until(() => evaluate("Boolean(document.querySelector('srf-system-agent-terminal button'))"));
     await evaluate(`globalThis.star = '${A}'; globalThis.sent = []; globalThis.slow = 0;
       { const { host } = srfViz, { rpc } = host;
         host.reference = () => star;
@@ -39,13 +39,13 @@ try {
         }; } 0`);
 
     // no shell yet, and the reference changes while the terminal is still being loaded: all of it goes to the App of the question
-    await evaluate(`[...document.querySelectorAll('srf-commands-terminal button')].find((button) => button.innerText === '${text.restart}').click(); star = '${B}'; dispatchEvent(new CustomEvent('app-reference', { detail: star })); 0`);
+    await evaluate(`[...document.querySelectorAll('srf-system-agent-terminal button')].find((button) => button.innerText === '${text.restart}').click(); star = '${B}'; srfViz.host.references.next(star); 0`);
     await until(async () => (await toggle()) === text.closeA);
     assert.deepEqual(await went(), [[['system/terminal/open', A], ['system/command', A]], [text.on + 'robot_a#aaaaaa']]);
     for (const label of [text.reboot, text.off, text.restart]) await press(label);
     assert.deepEqual(await went(), [[['system/terminal/in', A, 'sudo reboot'], ['system/terminal/in', A, 'sudo shutdown -h now'], ['system/command', A]], Array(3).fill(text.on + 'robot_a#aaaaaa')]);
     // the keys go to the terminal then: Enter must not press the button again
-    await evaluate("document.querySelector('srf-commands-terminal [data-preset]').focus(); 0");
+    await evaluate("document.querySelector('srf-system-agent-terminal [data-preset]').focus(); 0");
     await press(text.reboot);
     await went();
     assert.ok(await evaluate("document.activeElement.matches('.res-term textarea')"), 'focus in the terminal');
