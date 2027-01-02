@@ -15,10 +15,11 @@
 
 namespace srf_system_agent::viz {
 
-ResourcesWebPlugin::ResourcesWebPlugin() : VizWebPlugin({"resources", srf_viz::i18n::english("srf-system-agent.common.resources"), "/srf_system_agent.js"}) {}
+ResourcesWebPlugin::ResourcesWebPlugin() : VizWebPlugin({"resources", "srf-system-agent.common.resources", "/srf_system_agent.js"}) {}
 
 void ResourcesWebPlugin::configure(srf_viz::web::VizWebHost& host) {
   host.add_www(SRF_SYSTEM_AGENT_VIZ_WEB_WWW);
+  host.add_lang(SRF_SYSTEM_AGENT_LANG);
   // web terminal output (batched every 40 ms — deep queue so nothing is dropped). From every App: a shell stays open while another App is chosen
   host.add_topic({"system/terminal/out", srf_engine::net::Kind::String, srf_engine::QoS{100}, true});
   srf_engine::Context& context = host.context();

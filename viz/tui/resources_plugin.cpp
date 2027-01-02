@@ -20,6 +20,7 @@ ResourcesTuiPlugin::ResourcesTuiPlugin(std::string menu_key) : menu_key_(std::mo
 ResourcesTuiPlugin::~ResourcesTuiPlugin() = default;
 
 void ResourcesTuiPlugin::install(tui::App& app) {
+  app.add_lang(SRF_SYSTEM_AGENT_LANG);
   monitor_ = std::make_unique<ResourceMonitor>(app.store());
   const ResourceMonitor& monitor = *monitor_;
   app.navigator().route("resources", [&monitor](const core::Params&) { return std::make_unique<ResourcesPage>(monitor); });

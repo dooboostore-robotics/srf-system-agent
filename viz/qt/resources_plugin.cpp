@@ -113,10 +113,11 @@ struct ResourcesPlugin::State {
 };
 
 ResourcesPlugin::ResourcesPlugin()
-    : VizPlugin({"resources", srf_viz::i18n::english("srf-system-agent.common.resources"), "1.0", {"diagnostics"}}), state_(std::make_shared<State>()) {}
+    : VizPlugin({"resources", "srf-system-agent.common.resources", "1.0", {"diagnostics"}}), state_(std::make_shared<State>()) {}
 ResourcesPlugin::~ResourcesPlugin() { shutdown(); }
 
 void ResourcesPlugin::initialize(VizHost& host) {
+  host.add_lang(SRF_SYSTEM_AGENT_LANG);
   if (active_) {
     return;
   }
